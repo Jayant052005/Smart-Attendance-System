@@ -383,3 +383,132 @@ export const MOCK_TEACHER_DATA = {
     { date: "2026-11-25", month: "2026-11", semester: "sem-4", subjectCode: "CS401L", subject: "DSA Lab", classId: "CS-A", total: 12, present: 11, absent: 1, sessionState: "Conducted", percentage: 92 }
   ]
 };
+
+export const MOCK_ADMIN_DATA = {
+  overviewBreakdown: {
+    present: 1042,
+    absent: 148,
+    notMarked: 50
+  },
+  trendByRange: {
+    "7d": {
+      labels: ["Mon", "Tue", "Wed", "Thu", "Fri", "Today"],
+      attendance: [85, 87, 83, 86, 84, 88],
+      presentRate: [85, 87, 83, 86, 84, 88]
+    },
+    "30d": {
+      labels: ["Week 1", "Week 2", "Week 3", "Week 4"],
+      attendance: [82, 84, 86, 85],
+      presentRate: [82, 84, 86, 85]
+    },
+    semester: {
+      labels: ["Aug", "Sep", "Oct", "Nov", "Dec"],
+      attendance: [88, 86, 83, 84, 85],
+      presentRate: [88, 86, 83, 84, 85]
+    }
+  },
+  recentActivity: [
+    {
+      title: "Timetable Updated — CS401L (Batch CS-B) assigned to Lab 1",
+      timestamp: "Today, 09:15 AM IST",
+      status: "present"
+    },
+    {
+      title: "Session Marked Not Conducted — CS602 (Batch CS6-A): Accreditation briefing",
+      timestamp: "Today, 11:10 AM IST",
+      status: "not-conducted"
+    },
+    {
+      title: "Holiday Added — Winter Convocation Day (2026-12-22)",
+      timestamp: "Yesterday, 04:20 PM IST",
+      status: "cancelled"
+    },
+    {
+      title: "New Student Enrolled — CS24-012 Lavanya Menon assigned to Batch CS-A",
+      timestamp: "Yesterday, 11:05 AM IST",
+      status: "present"
+    }
+  ],
+  students: [
+    { id: "STU-2026-001", rollNumber: "CS24-001", name: "Aarav Sharma", email: "aarav.sharma@smartcollege.edu", classId: "CS-A", status: "Active" },
+    { id: "STU-2026-002", rollNumber: "CS24-002", name: "Aditi Verma", email: "aditi.verma@smartcollege.edu", classId: "CS-A", status: "Active" },
+    { id: "STU-2026-003", rollNumber: "CS24-003", name: "Bhavesh Patel", email: "bhavesh.patel@smartcollege.edu", classId: "CS-A", status: "Active" },
+    { id: "STU-2026-004", rollNumber: "CS24-004", name: "Charvi Nair", email: "charvi.nair@smartcollege.edu", classId: "CS-A", status: "Active" },
+    { id: "STU-2026-101", rollNumber: "CS24-101", name: "Manav Gupta", email: "manav.gupta@smartcollege.edu", classId: "CS-B", status: "Active" },
+    { id: "STU-2026-102", rollNumber: "CS24-102", name: "Nandini Reddy", email: "nandini.reddy@smartcollege.edu", classId: "CS-B", status: "Active" },
+    { id: "STU-2026-103", rollNumber: "CS24-103", name: "Omkar Joshi", email: "omkar.joshi@smartcollege.edu", classId: "CS-B", status: "Active" },
+    { id: "STU-2025-001", rollNumber: "CS23-001", name: "Anirudh Sen", email: "anirudh.sen@smartcollege.edu", classId: "CS6-A", status: "Active" },
+    { id: "STU-2025-002", rollNumber: "CS23-002", name: "Diya Bose", email: "diya.bose@smartcollege.edu", classId: "CS6-A", status: "Active" },
+    { id: "STU-2026-201", rollNumber: "EC24-001", name: "Rhea Kapoor", email: "rhea.kapoor@smartcollege.edu", classId: "EC-A", status: "Active" },
+    { id: "STU-2026-202", rollNumber: "EC24-002", name: "Siddharth Rao", email: "siddharth.rao@smartcollege.edu", classId: "EC-A", status: "Inactive" }
+  ],
+  teachers: [
+    { id: "TCH-2026-014", employeeCode: "FAC-CS-014", name: "Prof. Meera Nair", email: "meera.nair@smartcollege.edu", department: "Computer Science", designation: "Associate Professor", status: "Active" },
+    { id: "TCH-2026-009", employeeCode: "FAC-CS-009", name: "Dr. Vikram Joshi", email: "vikram.joshi@smartcollege.edu", department: "Computer Science", designation: "Professor", status: "Active" },
+    { id: "TCH-2026-018", employeeCode: "FAC-CS-018", name: "Prof. Ananya Rao", email: "ananya.rao@smartcollege.edu", department: "Computer Science", designation: "Assistant Professor", status: "Active" },
+    { id: "TCH-2026-021", employeeCode: "FAC-CS-021", name: "Prof. Karan Mehta", email: "karan.mehta@smartcollege.edu", department: "Computer Science", designation: "Assistant Professor", status: "Active" },
+    { id: "TCH-2026-004", employeeCode: "FAC-MA-004", name: "Dr. S. Kulkarni", email: "s.kulkarni@smartcollege.edu", department: "Mathematics", designation: "Professor", status: "Active" },
+    { id: "TCH-2025-002", employeeCode: "FAC-EC-002", name: "Prof. Neha Deshmukh", email: "neha.deshmukh@smartcollege.edu", department: "Electronics", designation: "Assistant Professor", status: "Inactive" }
+  ],
+  classes: [
+    { id: "CS-A", programme: "B.Tech Computer Science", semester: "sem-4", semesterLabel: "Semester 4", batch: "CS-A", capacity: 60, status: "Active" },
+    { id: "CS-B", programme: "B.Tech Computer Science", semester: "sem-4", semesterLabel: "Semester 4", batch: "CS-B", capacity: 60, status: "Active" },
+    { id: "CS6-A", programme: "B.Tech Computer Science", semester: "sem-6", semesterLabel: "Semester 6", batch: "CS6-A", capacity: 55, status: "Active" },
+    { id: "EC-A", programme: "B.Tech Electronics", semester: "sem-4", semesterLabel: "Semester 4", batch: "EC-A", capacity: 50, status: "Active" },
+    { id: "CS2-B", programme: "B.Tech Computer Science", semester: "sem-2", semesterLabel: "Semester 2", batch: "CS2-B", capacity: 60, status: "Inactive" }
+  ],
+  semesters: [
+    { id: "sem-4", code: "SEM-4", name: "Semester 4", academicYear: "2026-27", status: "Active" },
+    { id: "sem-6", code: "SEM-6", name: "Semester 6", academicYear: "2026-27", status: "Active" },
+    { id: "sem-2", code: "SEM-2", name: "Semester 2", academicYear: "2026-27", status: "Active" },
+    { id: "sem-3", code: "SEM-3", name: "Semester 3", academicYear: "2025-26", status: "Inactive" }
+  ],
+  subjects: [
+    { id: "SUB-CS401", code: "CS401", name: "Data Structures & Algorithms", semester: "sem-4", credits: 4, status: "Active" },
+    { id: "SUB-CS402", code: "CS402", name: "Database Management Systems", semester: "sem-4", credits: 4, status: "Active" },
+    { id: "SUB-CS403", code: "CS403", name: "Operating Systems", semester: "sem-4", credits: 3, status: "Active" },
+    { id: "SUB-CS404", code: "CS404", name: "Computer Networks", semester: "sem-4", credits: 3, status: "Active" },
+    { id: "SUB-MA401", code: "MA401", name: "Discrete Mathematics", semester: "sem-4", credits: 4, status: "Active" },
+    { id: "SUB-CS602", code: "CS602", name: "Compiler Design", semester: "sem-6", credits: 4, status: "Active" }
+  ],
+  assignments: [
+    { id: "ASN-001", teacherId: "TCH-2026-014", teacherName: "Prof. Meera Nair", classId: "CS-A", subjectCode: "CS401", subjectName: "Data Structures & Algorithms", status: "Active" },
+    { id: "ASN-002", teacherId: "TCH-2026-014", teacherName: "Prof. Meera Nair", classId: "CS-B", subjectCode: "CS401", subjectName: "Data Structures & Algorithms", status: "Active" },
+    { id: "ASN-003", teacherId: "TCH-2026-009", teacherName: "Dr. Vikram Joshi", classId: "CS-A", subjectCode: "CS402", subjectName: "Database Management Systems", status: "Active" },
+    { id: "ASN-004", teacherId: "TCH-2026-018", teacherName: "Prof. Ananya Rao", classId: "CS-A", subjectCode: "CS403", subjectName: "Operating Systems", status: "Active" },
+    { id: "ASN-005", teacherId: "TCH-2026-014", teacherName: "Prof. Meera Nair", classId: "CS6-A", subjectCode: "CS602", subjectName: "Compiler Design", status: "Active" }
+  ],
+  timetableSlots: [
+    { id: "TT-001", classId: "CS-A", subjectCode: "CS401", teacherId: "TCH-2026-014", day: "Monday", startTime: "09:00", endTime: "09:55", room: "Room 302", status: "Active" },
+    { id: "TT-002", classId: "CS-A", subjectCode: "CS402", teacherId: "TCH-2026-009", day: "Monday", startTime: "10:05", endTime: "11:00", room: "Lab 2", status: "Active" },
+    { id: "TT-003", classId: "CS-B", subjectCode: "CS401", teacherId: "TCH-2026-014", day: "Monday", startTime: "10:05", endTime: "11:00", room: "Room 304", status: "Active" },
+    { id: "TT-004", classId: "CS-A", subjectCode: "CS403", teacherId: "TCH-2026-018", day: "Tuesday", startTime: "09:00", endTime: "09:55", room: "Room 304", status: "Active" },
+    { id: "TT-005", classId: "CS6-A", subjectCode: "CS602", teacherId: "TCH-2026-014", day: "Monday", startTime: "11:15", endTime: "12:10", room: "Room 401", status: "Active" }
+  ],
+  weekendSettings: {
+    saturdayOff: true,
+    sundayOff: true
+  },
+  holidays: [
+    { id: "HOL-001", date: "2026-12-22", title: "Winter Convocation Day", type: "College Holiday", scope: "All Classes", note: "Annual convocation ceremony" },
+    { id: "HOL-002", date: "2026-12-25", title: "Christmas Day", type: "Public Holiday", scope: "All Classes", note: "Gazetted institutional holiday" },
+    { id: "HOL-003", date: "2026-12-19", title: "Extra Lab Makeup Saturday", type: "Working Exception", scope: "Batch CS-A", note: "Follows Monday lab timetable" }
+  ],
+  reportRecords: [
+    { date: "2026-12-11", month: "2026-12", semester: "sem-4", classId: "CS-A", subjectCode: "CS401", subject: "Data Structures & Algorithms", teacherId: "TCH-2026-014", teacherName: "Prof. Meera Nair", studentName: "All Enrolled (CS-A)", total: 60, present: 52, absent: 8, sessionState: "Conducted", percentage: 87 },
+    { date: "2026-12-11", month: "2026-12", semester: "sem-4", classId: "CS-A", subjectCode: "CS402", subject: "Database Management Systems", teacherId: "TCH-2026-009", teacherName: "Dr. Vikram Joshi", studentName: "All Enrolled (CS-A)", total: 60, present: 54, absent: 6, sessionState: "Conducted", percentage: 90 },
+    { date: "2026-12-11", month: "2026-12", semester: "sem-6", classId: "CS6-A", subjectCode: "CS602", subject: "Compiler Design", teacherId: "TCH-2026-014", teacherName: "Prof. Meera Nair", studentName: "All Enrolled (CS6-A)", total: 55, present: 0, absent: 0, sessionState: "Not Conducted", percentage: null },
+    { date: "2026-12-10", month: "2026-12", semester: "sem-4", classId: "CS-B", subjectCode: "CS401", subject: "Data Structures & Algorithms", teacherId: "TCH-2026-014", teacherName: "Prof. Meera Nair", studentName: "All Enrolled (CS-B)", total: 60, present: 49, absent: 11, sessionState: "Conducted", percentage: 82 },
+    { date: "2026-12-09", month: "2026-12", semester: "sem-4", classId: "CS-A", subjectCode: "CS403", subject: "Operating Systems", teacherId: "TCH-2026-018", teacherName: "Prof. Ananya Rao", studentName: "All Enrolled (CS-A)", total: 60, present: 48, absent: 12, sessionState: "Conducted", percentage: 80 },
+    { date: "2026-11-26", month: "2026-11", semester: "sem-4", classId: "EC-A", subjectCode: "CS404", subject: "Computer Networks", teacherId: "TCH-2026-021", teacherName: "Prof. Karan Mehta", studentName: "All Enrolled (EC-A)", total: 50, present: 44, absent: 6, sessionState: "Conducted", percentage: 88 }
+  ],
+  settings: {
+    institutionName: "Smart College",
+    timezone: "Asia/Kolkata",
+    academicYear: "2026-27",
+    minAttendancePct: 75,
+    qrRotationSeconds: 30,
+    allowLateCorrectionHours: 48,
+    adminEmail: "admin@smartcollege.edu"
+  }
+};

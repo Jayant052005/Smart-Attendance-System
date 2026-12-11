@@ -50,19 +50,19 @@
 - [x] Teacher reports and profile screen.
 
 ## Phase 5 — Super Admin portal
-- [ ] Admin login UI.
-- [ ] Admin dashboard summary cards.
-- [ ] Attendance overview and trend chart.
-- [ ] Recent activity panel.
-- [ ] Student list/add/edit/deactivate screens.
-- [ ] Teacher list/add/edit/deactivate screens.
-- [ ] Class and batch management.
-- [ ] Subject and semester management.
-- [ ] Teacher/class/subject assignment screens.
-- [ ] Weekly timetable management.
-- [ ] Weekend, holiday and exception management.
-- [ ] Institution-wide reports and filters.
-- [ ] Settings screen.
+- [x] Admin login UI.
+- [x] Admin dashboard summary cards.
+- [x] Attendance overview and trend chart.
+- [x] Recent activity panel.
+- [x] Student list/add/edit/deactivate screens.
+- [x] Teacher list/add/edit/deactivate screens.
+- [x] Class and batch management.
+- [x] Subject and semester management.
+- [x] Teacher/class/subject assignment screens.
+- [x] Weekly timetable management.
+- [x] Weekend, holiday and exception management.
+- [x] Institution-wide reports and filters.
+- [x] Settings screen.
 
 ## Phase 6 — API integration (frontend boundary only)
 - [ ] Agree endpoint paths and request/response contracts with backend developers.
