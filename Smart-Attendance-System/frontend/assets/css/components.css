@@ -1,0 +1,629 @@
+/* ==========================================================================
+   Smart College Attendance Management System — Shared Shell & Components
+   ========================================================================== */
+
+/* App Shell Layout */
+.sc-app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Top Institutional Header */
+.sc-header {
+  background-color: var(--sc-navy);
+  color: var(--sc-text-inverse);
+  height: var(--sc-header-height);
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  box-shadow: var(--sc-shadow-md);
+}
+
+.sc-header-inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--sc-space-4);
+  gap: var(--sc-space-3);
+}
+
+.sc-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-3);
+  color: var(--sc-text-inverse);
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.sc-brand:hover {
+  color: var(--sc-text-inverse);
+}
+
+.sc-brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--sc-radius-control);
+  background-color: var(--sc-primary);
+  color: var(--sc-text-inverse);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.sc-brand-subtitle {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.sc-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+}
+
+.sc-icon-btn {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--sc-text-inverse);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--sc-radius-control);
+  min-width: var(--sc-touch-target);
+  min-height: var(--sc-touch-target);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.sc-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.sc-notif-dot {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--sc-orange);
+}
+
+/* Body Wrapper (Sidebar + Main Content) */
+.sc-body-wrapper {
+  display: flex;
+  flex: 1 0 auto;
+}
+
+/* Desktop Sidebar Navigation */
+.sc-sidebar {
+  width: var(--sc-sidebar-width);
+  background-color: var(--sc-surface);
+  border-right: 1px solid var(--sc-border);
+  padding: var(--sc-space-4) var(--sc-space-3);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.sc-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+}
+
+.sc-nav-link {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-3);
+  padding: 0.6875rem 0.875rem;
+  min-height: var(--sc-touch-target);
+  border-radius: var(--sc-radius-control);
+  color: var(--sc-text-secondary);
+  font-weight: 500;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sc-nav-link:hover {
+  background-color: var(--sc-bg);
+  color: var(--sc-text-primary);
+}
+
+.sc-nav-link.active {
+  background-color: rgba(23, 105, 232, 0.1);
+  color: var(--sc-primary);
+  font-weight: 600;
+  border-left: 3px solid var(--sc-primary);
+}
+
+/* Main Content Area */
+.sc-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: var(--sc-space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-5);
+}
+
+.sc-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+}
+
+/* Footer */
+.sc-footer {
+  margin-top: auto;
+  padding-top: var(--sc-space-4);
+  border-top: 1px solid var(--sc-border);
+  font-size: var(--sc-fs-label);
+  color: var(--sc-text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+}
+
+/* Mobile Bottom Navigation */
+.sc-bottom-nav {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--sc-bottom-nav-height);
+  background-color: var(--sc-surface);
+  border-top: 1px solid var(--sc-border);
+  box-shadow: var(--sc-shadow-nav);
+  z-index: 1030;
+  padding: var(--sc-space-1) var(--sc-space-2);
+}
+
+.sc-bottom-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+
+.sc-bottom-nav-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 56px;
+  min-height: var(--sc-touch-target);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--sc-text-secondary);
+  border-radius: var(--sc-radius-control);
+  padding: 4px 8px;
+}
+
+.sc-bottom-nav-link.active {
+  color: var(--sc-primary);
+  font-weight: 600;
+}
+
+/* Status Badges (Accessible: color + text) */
+.sc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--sc-radius-pill);
+  font-size: var(--sc-fs-label);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.sc-badge-present {
+  background-color: var(--sc-present-bg);
+  color: var(--sc-present-text);
+}
+
+.sc-badge-absent {
+  background-color: var(--sc-absent-bg);
+  color: var(--sc-absent-text);
+}
+
+.sc-badge-not-marked {
+  background-color: var(--sc-not-marked-bg);
+  color: var(--sc-not-marked-text);
+}
+
+.sc-badge-cancelled {
+  background-color: var(--sc-cancelled-bg);
+  color: var(--sc-cancelled-text);
+}
+
+/* Portal Entry Icon Badges */
+.sc-portal-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: var(--sc-space-4);
+}
+
+.sc-portal-icon-primary {
+  background-color: rgba(23, 105, 232, 0.12);
+  color: var(--sc-primary);
+}
+
+.sc-portal-icon-teal {
+  background-color: rgba(15, 159, 131, 0.12);
+  color: var(--sc-teal);
+}
+
+.sc-portal-icon-purple {
+  background-color: rgba(109, 75, 209, 0.12);
+  color: var(--sc-purple);
+}
+
+/* Login Card Width */
+.sc-login-card {
+  max-width: 420px;
+}
+
+/* ==========================================================================
+   Phase 2 — Shared UI Components
+   ========================================================================== */
+
+/* Summary Statistic Card */
+.sc-stat-card {
+  background-color: var(--sc-surface);
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius-card);
+  box-shadow: var(--sc-shadow-sm);
+  padding: var(--sc-space-5);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+  height: 100%;
+}
+
+.sc-stat-label {
+  font-size: var(--sc-fs-label);
+  color: var(--sc-text-secondary);
+  font-weight: 500;
+  margin-bottom: var(--sc-space-1);
+}
+
+.sc-stat-value {
+  font-size: var(--sc-fs-metric);
+  font-weight: 700;
+  color: var(--sc-text-primary);
+  line-height: 1.15;
+}
+
+.sc-stat-subtitle {
+  font-size: 0.78rem;
+  color: var(--sc-text-secondary);
+  margin-top: var(--sc-space-1);
+}
+
+.sc-stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.sc-accent-primary { background-color: rgba(23, 105, 232, 0.12); color: var(--sc-primary); }
+.sc-accent-present { background-color: var(--sc-present-bg); color: var(--sc-present-text); }
+.sc-accent-absent  { background-color: var(--sc-absent-bg); color: var(--sc-absent-text); }
+.sc-accent-purple  { background-color: rgba(109, 75, 209, 0.12); color: var(--sc-purple); }
+.sc-accent-teal    { background-color: rgba(15, 159, 131, 0.12); color: var(--sc-teal); }
+.sc-accent-orange  { background-color: var(--sc-cancelled-bg); color: var(--sc-cancelled-text); }
+
+/* Attendance Progress Ring */
+.sc-ring-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-6);
+}
+
+.sc-progress-ring {
+  position: relative;
+  width: 136px;
+  height: 136px;
+  flex-shrink: 0;
+}
+
+.sc-progress-ring-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.sc-progress-ring-track {
+  fill: none;
+  stroke: var(--sc-not-marked-bg);
+  stroke-width: 12;
+}
+
+.sc-progress-ring-fill {
+  fill: none;
+  stroke: var(--sc-primary);
+  stroke-width: 12;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.4s ease;
+}
+
+.sc-progress-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.sc-progress-ring-pct {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--sc-text-primary);
+  line-height: 1.1;
+}
+
+.sc-progress-ring-caption {
+  font-size: 0.75rem;
+  color: var(--sc-text-secondary);
+}
+
+.sc-legend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  flex: 1 1 180px;
+}
+
+.sc-legend-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+  font-size: var(--sc-fs-body);
+}
+
+.sc-legend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  color: var(--sc-text-secondary);
+}
+
+.sc-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.sc-dot-present    { background-color: var(--sc-present); }
+.sc-dot-absent     { background-color: var(--sc-absent); }
+.sc-dot-not-marked { background-color: var(--sc-not-marked); }
+.sc-dot-cancelled  { background-color: var(--sc-cancelled); }
+
+/* Data Table & Pagination */
+.sc-table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+  margin-bottom: var(--sc-space-4);
+}
+
+.sc-table-search {
+  max-width: 320px;
+  width: 100%;
+}
+
+.sc-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--sc-border);
+  border-radius: 12px;
+}
+
+.sc-table {
+  margin-bottom: 0;
+  vertical-align: middle;
+}
+
+.sc-table thead th {
+  background-color: var(--sc-surface-muted);
+  color: var(--sc-text-secondary);
+  font-size: var(--sc-fs-label);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid var(--sc-border);
+  padding: 0.75rem 1rem;
+  white-space: nowrap;
+}
+
+.sc-table tbody td {
+  padding: 0.875rem 1rem;
+  border-color: var(--sc-border);
+  color: var(--sc-text-primary);
+}
+
+.sc-pagination-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+  margin-top: var(--sc-space-4);
+}
+
+/* Loading, Empty & Error States */
+.sc-state-box {
+  text-align: center;
+  padding: var(--sc-space-8) var(--sc-space-4);
+  border: 1px dashed var(--sc-border);
+  border-radius: var(--sc-radius-card);
+  background-color: var(--sc-surface-muted);
+}
+
+.sc-state-icon {
+  font-size: 2rem;
+  color: var(--sc-text-secondary);
+  margin-bottom: var(--sc-space-2);
+}
+
+.sc-state-icon-error {
+  color: var(--sc-absent);
+}
+
+.sc-skeleton-line {
+  height: 16px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+  background-size: 200% 100%;
+  animation: sc-shimmer 1.4s infinite;
+}
+
+@keyframes sc-shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Filter Bar */
+.sc-filter-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--sc-space-3);
+  align-items: end;
+}
+
+/* Chart Container */
+.sc-chart-container {
+  position: relative;
+  width: 100%;
+  min-height: 260px;
+}
+
+/* Toast Container */
+.sc-toast-container {
+  position: fixed;
+  top: calc(var(--sc-header-height) + var(--sc-space-3));
+  right: var(--sc-space-4);
+  z-index: 1080;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  max-width: 360px;
+  width: calc(100% - 2rem);
+}
+
+/* ==========================================================================
+   Phase 3 — Portal Layouts, Welcome Panel, Lists & Print Rules
+   ========================================================================== */
+
+.sc-welcome-panel {
+  background: linear-gradient(135deg, var(--sc-navy) 0%, var(--sc-primary) 100%);
+  color: var(--sc-text-inverse);
+  border-radius: var(--sc-radius-card);
+  padding: var(--sc-space-6);
+  box-shadow: var(--sc-shadow-md);
+}
+
+.sc-welcome-subtitle {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: var(--sc-fs-label);
+}
+
+.sc-quick-action-card {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-4);
+  min-height: var(--sc-touch-target);
+  background-color: var(--sc-surface);
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius-control);
+  color: var(--sc-text-primary);
+  font-weight: 600;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sc-quick-action-card:hover {
+  border-color: var(--sc-primary);
+  box-shadow: var(--sc-shadow-sm);
+  color: var(--sc-primary);
+}
+
+.sc-list-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-3) 0;
+  border-bottom: 1px solid var(--sc-border);
+}
+
+.sc-list-item:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.sc-day-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+}
+
+@media print {
+  .sc-header,
+  .sc-sidebar,
+  .sc-bottom-nav,
+  .sc-dev-banner,
+  .sc-no-print {
+    display: none !important;
+  }
+
+  .sc-main {
+    padding: 0 !important;
+  }
+
+  .sc-surface-card {
+    box-shadow: none !important;
+    border-color: #CBD5E1 !important;
+  }
+}
