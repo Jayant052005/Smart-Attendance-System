@@ -1,0 +1,154 @@
+/* ==========================================================================
+   Smart College Attendance Management System — Global Design Tokens & Base
+   ========================================================================== */
+
+:root {
+  /* Brand & Surface Colors */
+  --sc-navy: #102B63;
+  --sc-navy-dark: #0B1F4A;
+  --sc-primary: #1769E8;
+  --sc-primary-hover: #1256C4;
+  --sc-bg: #F1F6FF;
+  --sc-surface: #FFFFFF;
+  --sc-surface-muted: #F8FAFC;
+  --sc-border: #DCE6F5;
+
+  /* Typography Colors */
+  --sc-text-primary: #10204A;
+  --sc-text-secondary: #64748B;
+  --sc-text-inverse: #FFFFFF;
+
+  /* Attendance Status Colors */
+  --sc-present: #10B981;
+  --sc-present-bg: #ECFDF5;
+  --sc-present-text: #065F46;
+
+  --sc-absent: #EF4444;
+  --sc-absent-bg: #FEF2F2;
+  --sc-absent-text: #991B1B;
+
+  --sc-not-marked: #CBD5E1;
+  --sc-not-marked-bg: #F1F5F9;
+  --sc-not-marked-text: #475569;
+
+  --sc-cancelled: #F59E0B;
+  --sc-cancelled-bg: #FFFBEB;
+  --sc-cancelled-text: #92400E;
+
+  /* Accent Colors */
+  --sc-purple: #6D4BD1;
+  --sc-teal: #0F9F83;
+  --sc-orange: #F59E0B;
+
+  /* Typography Scale */
+  --sc-font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --sc-fs-title-desktop: 1.75rem;  /* 28px */
+  --sc-fs-title-mobile: 1.375rem;  /* 22px */
+  --sc-fs-section: 1.25rem;        /* 20px */
+  --sc-fs-metric: 1.875rem;        /* 30px */
+  --sc-fs-body: 0.9375rem;         /* 15px */
+  --sc-fs-label: 0.8125rem;        /* 13px */
+
+  /* 4/8px Spacing Rhythm */
+  --sc-space-1: 0.25rem;  /* 4px */
+  --sc-space-2: 0.5rem;   /* 8px */
+  --sc-space-3: 0.75rem;  /* 12px */
+  --sc-space-4: 1rem;     /* 16px */
+  --sc-space-5: 1.25rem;  /* 20px */
+  --sc-space-6: 1.5rem;   /* 24px */
+  --sc-space-8: 2rem;     /* 32px */
+
+  /* Border Radius */
+  --sc-radius-card: 18px;
+  --sc-radius-control: 10px;
+  --sc-radius-pill: 9999px;
+
+  /* Elevation / Shadows */
+  --sc-shadow-sm: 0 2px 8px rgba(16, 43, 99, 0.05);
+  --sc-shadow-md: 0 6px 20px rgba(16, 43, 99, 0.08);
+  --sc-shadow-nav: 0 -2px 12px rgba(16, 43, 99, 0.08);
+
+  /* Layout Dimensions */
+  --sc-header-height: 64px;
+  --sc-sidebar-width: 248px;
+  --sc-bottom-nav-height: 68px;
+  --sc-touch-target: 44px;
+}
+
+/* Base Reset & Document Defaults */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--sc-font-sans);
+  font-size: var(--sc-fs-body);
+  color: var(--sc-text-primary);
+  background-color: var(--sc-bg);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+a {
+  color: var(--sc-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--sc-primary-hover);
+}
+
+/* Accessible Focus Ring */
+:focus-visible {
+  outline: 3px solid var(--sc-primary);
+  outline-offset: 2px;
+}
+
+/* Typography Helpers */
+.sc-page-title {
+  font-size: var(--sc-fs-title-desktop);
+  font-weight: 700;
+  color: var(--sc-text-primary);
+  margin: 0;
+  line-height: 1.25;
+}
+
+.sc-section-title {
+  font-size: var(--sc-fs-section);
+  font-weight: 600;
+  color: var(--sc-text-primary);
+  margin: 0 0 var(--sc-space-3);
+}
+
+.sc-label-muted {
+  font-size: var(--sc-fs-label);
+  color: var(--sc-text-secondary);
+}
+
+/* Touch Target & Utility Classes */
+.sc-touch-target {
+  min-height: var(--sc-touch-target);
+  min-width: var(--sc-touch-target);
+}
+
+.sc-surface-card {
+  background-color: var(--sc-surface);
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius-card);
+  box-shadow: var(--sc-shadow-sm);
+  padding: var(--sc-space-6);
+}
+
+.sc-dev-banner {
+  background-color: var(--sc-cancelled-bg);
+  color: var(--sc-cancelled-text);
+  border: 1px solid #FDE68A;
+  border-radius: var(--sc-radius-control);
+  font-size: var(--sc-fs-label);
+  padding: var(--sc-space-2) var(--sc-space-4);
+}
