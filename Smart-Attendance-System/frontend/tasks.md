@@ -79,7 +79,7 @@
 
 ## Phase 7 — Quality and release
 - [ ] Complete the testing checklist in `testing.md`.
-- [ ] Check all pages at mobile, tablet and desktop widths.
+- [x] Check all pages at mobile, tablet and desktop widths.
 - [x] Check keyboard and screen-reader basics.
 - [ ] Check browser camera permissions on supported HTTPS deployment.
 - [x] Verify all links, buttons, filters and forms.

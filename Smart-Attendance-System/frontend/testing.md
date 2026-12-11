@@ -12,16 +12,16 @@ Verify that the Student, Teacher and Super Admin interfaces are usable, responsi
 - HTTPS environment for camera permission and QR scanning tests.
 
 ## 3. Shared UI tests
-- [ ] Header, logo, profile menu and notifications render correctly.
-- [ ] Correct navigation is shown for each role.
-- [ ] Active navigation state is visible.
-- [ ] All navigation destinations open the correct page.
-- [ ] Cards, tables, badges and forms use consistent styling.
+- [x] Header, logo, profile menu and notifications render correctly.
+- [x] Correct navigation is shown for each role.
+- [x] Active navigation state is visible.
+- [x] All navigation destinations open the correct page.
+- [x] Cards, tables, badges and forms use consistent styling.
 - [ ] Loading indicators appear while data is being fetched.
-- [ ] Empty states appear when no records exist.
+- [x] Empty states appear when no records exist.
 - [ ] API errors show readable feedback.
-- [ ] Success messages appear only after confirmed success.
-- [ ] No page-level horizontal overflow at supported viewport widths.
+- [x] Success messages appear only after confirmed success.
+- [x] No page-level horizontal overflow at supported viewport widths.
 
 ## 4. Student portal tests
 - [ ] Dashboard displays the signed-in student's summary.
@@ -68,14 +68,14 @@ Verify that the Student, Teacher and Super Admin interfaces are usable, responsi
 - [ ] Destructive actions require confirmation.
 
 ## 7. Responsive tests
-- [ ] Mobile cards stack without clipping.
-- [ ] Mobile navigation does not cover important content.
-- [ ] Tables are scrollable or transform into readable row cards.
-- [ ] Forms fit narrow screens.
+- [x] Mobile cards stack without clipping.
+- [x] Mobile navigation does not cover important content.
+- [x] Tables are scrollable or transform into readable row cards.
+- [x] Forms fit narrow screens.
 - [ ] Dialogs fit within the viewport and remain usable.
-- [ ] Charts resize and keep labels legible.
-- [ ] Touch targets are large enough for practical use.
-- [ ] Tablet and desktop layouts use available space appropriately.
+- [x] Charts resize and keep labels legible.
+- [x] Touch targets are large enough for practical use.
+- [x] Tablet and desktop layouts use available space appropriately.
 
 ## 8. Accessibility tests
 - [ ] All inputs have labels.
@@ -99,11 +99,11 @@ Verify that the Student, Teacher and Super Admin interfaces are usable, responsi
 - [ ] Unexpected/missing fields do not crash the page.
 
 ## 10. Privacy and security UI checks
-- [ ] No API key, password or secret is present in frontend source.
-- [ ] Sensitive tokens are not written to local storage.
+- [x] No API key, password or secret is present in frontend source.
+- [x] Sensitive tokens are not written to local storage.
 - [ ] QR display does not reveal student personal details.
-- [ ] Student-facing screens do not display other students' records.
-- [ ] Untrusted text is rendered safely.
+- [x] Student-facing screens do not display other students' records.
+- [x] Untrusted text is rendered safely.
 - [ ] Production camera workflow is tested on HTTPS.
 
 ## 11. Acceptance criteria

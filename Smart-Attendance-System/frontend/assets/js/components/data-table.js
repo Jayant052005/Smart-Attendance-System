@@ -5,6 +5,8 @@
 
 import { renderEmptyState } from "./feedback.js";
 
+let tableInstanceCount = 0;
+
 /**
  * Mounts a searchable, paginated data table inside `container`.
  * @param {{
@@ -54,7 +56,10 @@ export function createDataTable({
   icon.setAttribute("aria-hidden", "true");
   searchIcon.appendChild(icon);
 
+  const searchId = `sc-table-search-${++tableInstanceCount}`;
   const searchInput = document.createElement("input");
+  searchInput.id = searchId;
+  searchInput.name = searchId;
   searchInput.type = "search";
   searchInput.className = "form-control sc-touch-target";
   searchInput.placeholder = searchPlaceholder;
