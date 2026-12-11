@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -13,18 +13,65 @@
 <body data-role="admin" data-page="settings">
   <main id="sc-page-content">
     <div class="sc-page-header">
-      <h1 class="sc-page-title">System Settings</h1>
-      <span class="sc-badge sc-badge-not-marked">Phase 1 Scaffold</span>
+      <div>
+        <h1 class="sc-page-title">System Settings</h1>
+        <p class="sc-label-muted mb-0">Institutional identity, timezone, attendance thresholds, and QR rules.</p>
+      </div>
     </div>
+
     <section class="sc-surface-card">
-      <h2 class="sc-section-title">Foundation Ready</h2>
-      <p class="sc-label-muted mb-0">
-        This page uses the shared institutional header, responsive navigation, and design tokens.
-        Role-specific components will be added in upcoming phases.
-      </p>
+      <h2 class="sc-section-title">Institutional Configuration</h2>
+      <form id="adminSettingsForm" novalidate>
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <label for="settingInstitutionName" class="form-label">Institution Name <span class="text-danger">*</span></label>
+            <input id="settingInstitutionName" type="text" class="form-control sc-touch-target" required>
+            <div class="invalid-feedback">Institution name is required.</div>
+          </div>
+          <div class="col-12 col-md-6">
+            <label for="settingTimezone" class="form-label">Configured Timezone <span class="text-danger">*</span></label>
+            <select id="settingTimezone" class="form-select sc-touch-target" required>
+              <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+              <option value="UTC">UTC</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="settingAcademicYear" class="form-label">Active Academic Year <span class="text-danger">*</span></label>
+            <input id="settingAcademicYear" type="text" class="form-control sc-touch-target" required>
+            <div class="invalid-feedback">Academic year is required.</div>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="settingMinAttendance" class="form-label">Minimum Attendance % <span class="text-danger">*</span></label>
+            <input id="settingMinAttendance" type="number" min="1" max="100" class="form-control sc-touch-target" required>
+            <div class="invalid-feedback">Enter a percentage between 1 and 100.</div>
+          </div>
+          <div class="col-12 col-md-4">
+            <label for="settingQrRotation" class="form-label">QR Token Validity (seconds) <span class="text-danger">*</span></label>
+            <input id="settingQrRotation" type="number" min="10" max="300" class="form-control sc-touch-target" required>
+            <div class="invalid-feedback">Enter a valid duration in seconds.</div>
+          </div>
+          <div class="col-12 col-md-6">
+            <label for="settingCorrectionWindow" class="form-label">Correction Window (hours) <span class="text-danger">*</span></label>
+            <input id="settingCorrectionWindow" type="number" min="1" max="720" class="form-control sc-touch-target" required>
+            <div class="invalid-feedback">Correction window is required.</div>
+          </div>
+          <div class="col-12 col-md-6">
+            <label for="settingAdminEmail" class="form-label">Administrator Contact Email <span class="text-danger">*</span></label>
+            <input id="settingAdminEmail" type="email" class="form-control sc-touch-target" required>
+            <div class="invalid-feedback">Valid contact email is required.</div>
+          </div>
+        </div>
+
+        <div class="mt-4 d-flex flex-wrap justify-content-end gap-2">
+          <button id="resetSettingsBtn" type="button" class="btn btn-outline-secondary sc-touch-target">Reset Defaults</button>
+          <button id="saveSettingsBtn" type="submit" class="btn btn-primary sc-touch-target">Save Settings</button>
+        </div>
+      </form>
     </section>
   </main>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script type="module" src="../assets/js/app.js"></script>
+  <script type="module" src="../assets/js/admin-portal.js"></script>
 </body>
 </html>

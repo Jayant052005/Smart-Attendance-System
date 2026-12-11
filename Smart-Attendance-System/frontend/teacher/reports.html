@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -13,18 +13,37 @@
 <body data-role="teacher" data-page="reports">
   <main id="sc-page-content">
     <div class="sc-page-header">
-      <h1 class="sc-page-title">Class Reports</h1>
-      <span class="sc-badge sc-badge-not-marked">Phase 1 Scaffold</span>
+      <div>
+        <h1 class="sc-page-title">Class Attendance Reports</h1>
+        <p class="sc-label-muted mb-0">Not Conducted sessions are tracked separately and excluded from absence counts.</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2 sc-no-print">
+        <button id="teacherPrintReportBtn" type="button" class="btn btn-outline-secondary sc-touch-target">
+          <i class="bi bi-printer me-1" aria-hidden="true"></i> Print
+        </button>
+        <button id="teacherDownloadReportBtn" type="button" class="btn btn-primary sc-touch-target">
+          <i class="bi bi-download me-1" aria-hidden="true"></i> Download CSV
+        </button>
+      </div>
     </div>
+
+    <section aria-label="Report summary metrics">
+      <div id="teacherReportStatsRow" class="row g-3"></div>
+    </section>
+
+    <section class="sc-surface-card sc-no-print">
+      <h2 class="sc-section-title">Filter Sessions</h2>
+      <div id="teacherReportFilters"></div>
+    </section>
+
     <section class="sc-surface-card">
-      <h2 class="sc-section-title">Foundation Ready</h2>
-      <p class="sc-label-muted mb-0">
-        This page uses the shared institutional header, responsive navigation, and design tokens.
-        Role-specific components will be added in upcoming phases.
-      </p>
+      <h2 class="sc-section-title">Session Summary</h2>
+      <div id="teacherReportTable"></div>
     </section>
   </main>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script type="module" src="../assets/js/app.js"></script>
+  <script type="module" src="../assets/js/teacher-portal.js"></script>
 </body>
 </html>

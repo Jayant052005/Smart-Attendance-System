@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -12,19 +12,103 @@
 </head>
 <body data-role="admin" data-page="dashboard">
   <main id="sc-page-content">
-    <div class="sc-page-header">
-      <h1 class="sc-page-title">Super Admin Dashboard</h1>
-      <span class="sc-badge sc-badge-not-marked">Phase 1 Scaffold</span>
+    <section class="sc-welcome-panel">
+      <h1 id="adminWelcomeName" class="sc-page-title text-white mb-1">Super Admin Console</h1>
+      <p id="adminWelcomeMeta" class="sc-welcome-subtitle mb-0">Loading institutional summary...</p>
+    </section>
+
+    <section aria-label="Institution summary metrics">
+      <div id="adminStatsRow" class="row g-3"></div>
+    </section>
+
+    <div class="row g-4">
+      <div class="col-12 col-lg-5">
+        <section class="sc-surface-card h-100">
+          <h2 class="sc-section-title">Attendance Overview</h2>
+          <div id="adminAttendanceOverview"></div>
+        </section>
+      </div>
+      <div class="col-12 col-lg-7">
+        <section class="sc-surface-card h-100">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="sc-section-title mb-0">Attendance Trend</h2>
+            <div>
+              <label for="adminTrendRangeSelect" class="visually-hidden">Trend Date Range</label>
+              <select id="adminTrendRangeSelect" class="form-select form-select-sm sc-touch-target">
+                <option value="7d">Last 7 Days</option>
+                <option value="30d">Last 30 Days</option>
+                <option value="semester">Current Semester</option>
+              </select>
+            </div>
+          </div>
+          <div id="adminTrendChart"></div>
+        </section>
+      </div>
     </div>
+
+    <section aria-label="Quick management actions">
+      <h2 class="sc-section-title">Quick Management</h2>
+      <div class="row g-3">
+        <div class="col-6 col-md-4 col-lg-2">
+          <a href="students.html" class="sc-quick-action-card">
+            <i class="bi bi-mortarboard fs-5 text-primary" aria-hidden="true"></i>
+            <span>Manage Students</span>
+          </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <a href="teachers.html" class="sc-quick-action-card">
+            <i class="bi bi-person-badge fs-5 text-primary" aria-hidden="true"></i>
+            <span>Manage Teachers</span>
+          </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <a href="classes.html" class="sc-quick-action-card">
+            <i class="bi bi-diagram-3 fs-5 text-primary" aria-hidden="true"></i>
+            <span>Classes &amp; Assignments</span>
+          </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <a href="subjects.html" class="sc-quick-action-card">
+            <i class="bi bi-book fs-5 text-primary" aria-hidden="true"></i>
+            <span>Subjects &amp; Semesters</span>
+          </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <a href="timetable.html" class="sc-quick-action-card">
+            <i class="bi bi-calendar3 fs-5 text-primary" aria-hidden="true"></i>
+            <span>Timetable</span>
+          </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <a href="holidays.html" class="sc-quick-action-card">
+            <i class="bi bi-calendar-x fs-5 text-primary" aria-hidden="true"></i>
+            <span>Holidays</span>
+          </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <a href="reports.html" class="sc-quick-action-card">
+            <i class="bi bi-bar-chart-line fs-5 text-primary" aria-hidden="true"></i>
+            <span>View Reports</span>
+          </a>
+        </div>
+        <div class="col-6 col-md-4 col-lg-2">
+          <a href="settings.html" class="sc-quick-action-card">
+            <i class="bi bi-gear fs-5 text-primary" aria-hidden="true"></i>
+            <span>System Settings</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
     <section class="sc-surface-card">
-      <h2 class="sc-section-title">Foundation Ready</h2>
-      <p class="sc-label-muted mb-0">
-        This page uses the shared institutional header, responsive navigation, and design tokens.
-        Role-specific components will be added in upcoming phases.
-      </p>
+      <h2 class="sc-section-title">Recent Institutional Activity</h2>
+      <div id="adminRecentActivity"></div>
     </section>
   </main>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script type="module" src="../assets/js/app.js"></script>
+  <script type="module" src="../assets/js/admin-portal.js"></script>
 </body>
 </html>
