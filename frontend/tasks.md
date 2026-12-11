@@ -1,38 +1,38 @@
 # Frontend Implementation Tasks
 
 ## Phase 1 — Project foundation
-- [ ] Create the frontend folder structure.
-- [ ] Add Bootstrap 5 and the agreed icon library.
-- [ ] Create global CSS variables for colour, spacing, typography, radius and shadows.
-- [ ] Build shared header, navigation, page container and footer/bottom-navigation components.
-- [ ] Create responsive breakpoints and common utility classes.
-- [ ] Add a development-only mock data layer, clearly separated from API data.
+- [x] Create the frontend folder structure.
+- [x] Add Bootstrap 5 and the agreed icon library.
+- [x] Create global CSS variables for colour, spacing, typography, radius and shadows.
+- [x] Build shared header, navigation, page container and footer/bottom-navigation components.
+- [x] Create responsive breakpoints and common utility classes.
+- [x] Add a development-only mock data layer, clearly separated from API data.
 
 ## Phase 2 — Shared UI components
-- [ ] Summary statistic card.
-- [ ] Attendance progress ring.
-- [ ] Present/Absent/Not Marked/Cancelled badges.
-- [ ] Searchable data table with pagination.
-- [ ] Form controls and inline validation.
-- [ ] Confirmation modal.
-- [ ] Toast/alert component.
-- [ ] Loading, empty and error states.
-- [ ] Date, month, semester and subject filter controls.
-- [ ] Chart container and responsive chart defaults.
+- [x] Summary statistic card.
+- [x] Attendance progress ring.
+- [x] Present/Absent/Not Marked/Cancelled badges.
+- [x] Searchable data table with pagination.
+- [x] Form controls and inline validation.
+- [x] Confirmation modal.
+- [x] Toast/alert component.
+- [x] Loading, empty and error states.
+- [x] Date, month, semester and subject filter controls.
+- [x] Chart container and responsive chart defaults.
 
 ## Phase 3 — Student portal
-- [ ] Student login UI.
-- [ ] Student dashboard and welcome panel.
-- [ ] Attendance summary cards.
-- [ ] Attendance overview and status legend.
-- [ ] Today's timetable card/list.
-- [ ] Recent activity list.
-- [ ] Weekly timetable screen.
-- [ ] Personal attendance history.
-- [ ] Daily/monthly/subject-wise/semester-wise report filters.
-- [ ] Print/download report controls.
-- [ ] Student profile screen.
-- [ ] Mobile bottom navigation.
+- [x] Student login UI.
+- [x] Student dashboard and welcome panel.
+- [x] Attendance summary cards.
+- [x] Attendance overview and status legend.
+- [x] Today's timetable card/list.
+- [x] Recent activity list.
+- [x] Weekly timetable screen.
+- [x] Personal attendance history.
+- [x] Daily/monthly/subject-wise/semester-wise report filters.
+- [x] Print/download report controls.
+- [x] Student profile screen.
+- [x] Mobile bottom navigation.
 
 ## Phase 4 — Teacher portal
 - [ ] Teacher login UI.
