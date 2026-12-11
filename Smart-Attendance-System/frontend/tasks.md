@@ -80,11 +80,11 @@
 ## Phase 7 — Quality and release
 - [ ] Complete the testing checklist in `testing.md`.
 - [ ] Check all pages at mobile, tablet and desktop widths.
-- [ ] Check keyboard and screen-reader basics.
+- [x] Check keyboard and screen-reader basics.
 - [ ] Check browser camera permissions on supported HTTPS deployment.
-- [ ] Verify all links, buttons, filters and forms.
-- [ ] Verify no secrets or sensitive sample data are committed.
-- [ ] Update README with run instructions and known limitations.
+- [x] Verify all links, buttons, filters and forms.
+- [x] Verify no secrets or sensitive sample data are committed.
+- [x] Update README with run instructions and known limitations.
 - [ ] Obtain product-owner review of all three portals.
 
 ## Suggested delivery order
