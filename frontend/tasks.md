@@ -65,17 +65,17 @@
 - [x] Settings screen.
 
 ## Phase 6 — API integration (frontend boundary only)
-- [ ] Agree endpoint paths and request/response contracts with backend developers.
-- [ ] Implement a reusable fetch/API client.
-- [ ] Implement current-user/session UI handling.
-- [ ] Connect dashboard summary data.
-- [ ] Connect timetable and roster data.
-- [ ] Connect attendance scan/manual submission actions.
-- [ ] Connect not-conducted and correction actions.
-- [ ] Connect management CRUD forms.
-- [ ] Connect report filters and export endpoints.
-- [ ] Handle 401, 403, validation, network and server errors.
-- [ ] Remove or disable mock data in production configuration.
+- [x] Agree endpoint paths and request/response contracts with backend developers.
+- [x] Implement a reusable fetch/API client.
+- [x] Implement current-user/session UI handling.
+- [x] Connect dashboard summary data.
+- [x] Connect timetable and roster data.
+- [x] Connect attendance scan/manual submission actions.
+- [x] Connect not-conducted and correction actions.
+- [x] Connect management CRUD forms.
+- [x] Connect report filters and export endpoints.
+- [x] Handle 401, 403, validation, network and server errors.
+- [x] Remove or disable mock data in production configuration.
 
 ## Phase 7 — Quality and release
 - [ ] Complete the testing checklist in `testing.md`.

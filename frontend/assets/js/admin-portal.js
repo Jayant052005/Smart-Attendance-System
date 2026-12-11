@@ -1,17 +1,48 @@
 /**
  * Super Admin Portal Module
  * Powers dashboard, trend charts, student/teacher/class/subject/semester CRUD,
- * teacher assignments, timetable, holidays/exceptions, institution reports, and settings.
+ * teacher assignments, timetable, holidays/exceptions, institution reports, and settings
+ * through the unified frontend data-service boundary.
  */
 
-import { MOCK_CONFIG, MOCK_SUMMARIES, MOCK_USERS, MOCK_ADMIN_DATA } from "./mock-data.js";
+import { APP_CONFIG } from "./config.js";
+import {
+  createAdminAssignment,
+  deleteAdminAssignment,
+  deleteAdminHoliday,
+  deleteAdminTimetableSlot,
+  exportAdminReport,
+  getAdminClassesAndAssignments,
+  getAdminDashboard,
+  getAdminHolidays,
+  getAdminReports,
+  getAdminSettings,
+  getAdminStudents,
+  getAdminSubjectsAndSemesters,
+  getAdminTeachers,
+  getAdminTimetable,
+  saveAdminClass,
+  saveAdminHoliday,
+  saveAdminSemester,
+  saveAdminSettings,
+  saveAdminStudent,
+  saveAdminSubject,
+  saveAdminTeacher,
+  saveAdminTimetableSlot,
+  saveAdminWeekendPolicy,
+  setAdminClassStatus,
+  setAdminSemesterStatus,
+  setAdminStudentStatus,
+  setAdminSubjectStatus,
+  setAdminTeacherStatus
+} from "./data-service.js";
+import { handleApiError } from "./api.js";
 import { createStatCard, createStatusBadge, createProgressRing } from "./components/cards.js";
 import { createDataTable } from "./components/data-table.js";
 import { createFilterBar } from "./components/filters.js";
-import { renderEmptyState, showConfirmModal, showToast } from "./components/feedback.js";
+import { renderEmptyState, renderErrorState, renderLoadingState, showConfirmModal, showToast } from "./components/feedback.js";
 import { validateRequiredFields, validateTimeRange, clearFieldErrors, setFormPending } from "./forms.js";
 import { CHART_COLORS, renderTrendChart } from "./charts.js";
-import { apiRequest } from "./api.js";
 
 function createEl(tag, className = "", text = null) {
   const el = document.createElement(tag);
@@ -60,108 +91,120 @@ function populateSelect(selectEl, items, placeholder, getValue, getLabel) {
    Super Admin Dashboard
    ========================================================================== */
 
-function initDashboard() {
-  const adminUser = MOCK_USERS.admin;
-  const summary = MOCK_SUMMARIES.admin;
-  const { overviewBreakdown, trendByRange, recentActivity } = MOCK_ADMIN_DATA;
-
+async function initDashboard() {
   const welcomeName = document.getElementById("adminWelcomeName");
   const welcomeMeta = document.getElementById("adminWelcomeMeta");
-  if (welcomeName) welcomeName.textContent = `Welcome, ${adminUser.name}`;
-  if (welcomeMeta) {
-    welcomeMeta.textContent = `${adminUser.title} • ${MOCK_CONFIG.institutionName} • Timezone: ${MOCK_CONFIG.timezone}`;
-  }
-
   const statsHost = document.getElementById("adminStatsRow");
-  if (statsHost) {
-    const cards = [
-      { label: "Total Students", value: summary.totalStudents, icon: "bi-mortarboard", accent: "primary" },
-      { label: "Total Teachers", value: summary.totalTeachers, icon: "bi-person-badge", accent: "teal" },
-      { label: "Overall Attendance", value: `${summary.overallAttendance}%`, icon: "bi-percent", accent: "present" },
-      { label: "Total Classes", value: summary.totalClasses, icon: "bi-diagram-3", accent: "purple" }
-    ];
-    const frag = document.createDocumentFragment();
-    cards.forEach((c) => {
-      const col = createEl("div", "col-12 col-sm-6 col-xl-3");
-      col.appendChild(createStatCard(c));
-      frag.appendChild(col);
-    });
-    statsHost.replaceChildren(frag);
-  }
-
   const ringHost = document.getElementById("adminAttendanceOverview");
-  if (ringHost) {
-    ringHost.replaceChildren(
-      createProgressRing({
-        percentage: summary.overallAttendance,
-        caption: "Institution",
-        breakdown: [
-          { key: "present", label: "Present", count: overviewBreakdown.present },
-          { key: "absent", label: "Absent", count: overviewBreakdown.absent },
-          { key: "not-marked", label: "Not Marked", count: overviewBreakdown.notMarked }
-        ]
-      })
-    );
-  }
-
   const chartHost = document.getElementById("adminTrendChart");
   const rangeSelect = document.getElementById("adminTrendRangeSelect");
+  const activityHost = document.getElementById("adminRecentActivity");
+
   let activeChart = null;
 
-  const drawChart = (rangeKey) => {
-    if (!chartHost) return;
-    if (activeChart && typeof activeChart.destroy === "function") {
-      activeChart.destroy();
-      activeChart = null;
-    }
-    const dataset = trendByRange[rangeKey] || trendByRange["7d"];
-    activeChart = renderTrendChart({
-      container: chartHost,
-      type: "line",
-      labels: dataset.labels,
-      datasets: [
-        {
-          label: "Attendance %",
-          data: dataset.attendance,
-          borderColor: CHART_COLORS.primary,
-          backgroundColor: "rgba(23, 105, 232, 0.14)",
-          fill: true,
-          tension: 0.3
+  const load = async (rangeKey = "7d") => {
+    renderLoadingState(ringHost, 3);
+    renderLoadingState(activityHost, 3);
+    try {
+      const data = await getAdminDashboard(rangeKey);
+      const user = data.user || {};
+      const summary = data.summary || {};
+      const overviewBreakdown = data.overviewBreakdown || {};
+      const trend = data.trend || { labels: [], attendance: [] };
+      const recentActivity = data.recentActivity || [];
+
+      if (welcomeName) welcomeName.textContent = `Welcome, ${user.name || "Super Admin"}`;
+      if (welcomeMeta) {
+        welcomeMeta.textContent = `${user.title || "Administrator"} • ${APP_CONFIG.institutionName} • Timezone: ${APP_CONFIG.timezone}`;
+      }
+
+      if (statsHost) {
+        const cards = [
+          { label: "Total Students", value: summary.totalStudents ?? 0, icon: "bi-mortarboard", accent: "primary" },
+          { label: "Total Teachers", value: summary.totalTeachers ?? 0, icon: "bi-person-badge", accent: "teal" },
+          { label: "Overall Attendance", value: `${summary.overallAttendance ?? 0}%`, icon: "bi-percent", accent: "present" },
+          { label: "Total Classes", value: summary.totalClasses ?? 0, icon: "bi-diagram-3", accent: "purple" }
+        ];
+        const frag = document.createDocumentFragment();
+        cards.forEach((c) => {
+          const col = createEl("div", "col-12 col-sm-6 col-xl-3");
+          col.appendChild(createStatCard(c));
+          frag.appendChild(col);
+        });
+        statsHost.replaceChildren(frag);
+      }
+
+      if (ringHost) {
+        ringHost.replaceChildren(
+          createProgressRing({
+            percentage: summary.overallAttendance ?? 0,
+            caption: "Institution",
+            breakdown: [
+              { key: "present", label: "Present", count: overviewBreakdown.present ?? 0 },
+              { key: "absent", label: "Absent", count: overviewBreakdown.absent ?? 0 },
+              { key: "not-marked", label: "Not Marked", count: overviewBreakdown.notMarked ?? 0 }
+            ]
+          })
+        );
+      }
+
+      if (chartHost) {
+        if (activeChart && typeof activeChart.destroy === "function") {
+          activeChart.destroy();
+          activeChart = null;
         }
-      ],
-      ariaLabel: `Institutional attendance trend (${rangeKey})`
-    });
+        activeChart = renderTrendChart({
+          container: chartHost,
+          type: "line",
+          labels: trend.labels || [],
+          datasets: [
+            {
+              label: "Attendance %",
+              data: trend.attendance || [],
+              borderColor: CHART_COLORS.primary,
+              backgroundColor: "rgba(23, 105, 232, 0.14)",
+              fill: true,
+              tension: 0.3
+            }
+          ],
+          ariaLabel: `Institutional attendance trend (${rangeKey})`
+        });
+      }
+
+      if (activityHost) {
+        if (!recentActivity.length) {
+          renderEmptyState(activityHost, "No recent institutional activity.", "bi-clock-history");
+        } else {
+          const frag = document.createDocumentFragment();
+          recentActivity.forEach((act) => {
+            const row = createEl("div", "sc-list-item");
+            const left = createEl("div");
+            left.append(
+              createEl("div", "fw-medium", act.title),
+              createEl("div", "sc-label-muted", act.timestamp)
+            );
+            row.append(left, createStatusBadge(act.status));
+            frag.appendChild(row);
+          });
+          activityHost.replaceChildren(frag);
+        }
+      }
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Dashboard" });
+      renderErrorState(activityHost, err.message, () => load(rangeSelect?.value || "7d"));
+      renderEmptyState(ringHost, "Overview unavailable.", "bi-exclamation-circle");
+    }
   };
 
-  rangeSelect?.addEventListener("change", (e) => drawChart(e.target.value));
-  drawChart("7d");
-
-  const activityHost = document.getElementById("adminRecentActivity");
-  if (activityHost) {
-    if (!recentActivity.length) {
-      renderEmptyState(activityHost, "No recent institutional activity.", "bi-clock-history");
-    } else {
-      const frag = document.createDocumentFragment();
-      recentActivity.forEach((act) => {
-        const row = createEl("div", "sc-list-item");
-        const left = createEl("div");
-        left.append(
-          createEl("div", "fw-medium", act.title),
-          createEl("div", "sc-label-muted", act.timestamp)
-        );
-        row.append(left, createStatusBadge(act.status));
-        frag.appendChild(row);
-      });
-      activityHost.replaceChildren(frag);
-    }
-  }
+  rangeSelect?.addEventListener("change", (e) => load(e.target.value));
+  await load("7d");
 }
 
 /* ==========================================================================
    Student Management (List / Add / Edit / Deactivate)
    ========================================================================== */
 
-function initStudents() {
+async function initStudents() {
   const form = document.getElementById("adminStudentForm");
   const tableHost = document.getElementById("adminStudentsTable");
   if (!form || !tableHost) return;
@@ -177,15 +220,7 @@ function initStudents() {
   const resetBtn = document.getElementById("addStudentResetBtn");
   const saveBtn = document.getElementById("saveStudentBtn");
 
-  populateSelect(
-    classInput,
-    MOCK_ADMIN_DATA.classes,
-    "Select class/batch...",
-    (c) => c.id,
-    (c) => `${c.batch} — ${c.programme} (${c.semesterLabel})`
-  );
-
-  const students = MOCK_ADMIN_DATA.students.map((s) => ({ ...s }));
+  let students = [];
   let table = null;
 
   const resetForm = () => {
@@ -239,9 +274,14 @@ function initStudents() {
                 variant: nextStatus === "Inactive" ? "danger" : "primary"
               });
               if (!confirmed) return;
-              row.status = nextStatus;
-              renderTable();
-              showToast({ message: `${row.rollNumber} marked ${nextStatus}.`, type: "info" });
+              try {
+                await setAdminStudentStatus(row.id, nextStatus);
+                row.status = nextStatus;
+                renderTable();
+                showToast({ message: `${row.rollNumber} marked ${nextStatus}.`, type: "info" });
+              } catch (err) {
+                handleApiError(err, { title: "Status Update Failed" });
+              }
             }
           }
         ])
@@ -259,6 +299,26 @@ function initStudents() {
       });
     } else {
       table.updateRows(students);
+    }
+  };
+
+  const load = async () => {
+    renderLoadingState(tableHost, 4);
+    try {
+      const data = await getAdminStudents();
+      students = (data.items || []).map((s) => ({ ...s }));
+      populateSelect(
+        classInput,
+        data.classes || [],
+        "Select class/batch...",
+        (c) => c.id,
+        (c) => `${c.batch} — ${c.programme} (${c.semesterLabel || c.semester})`
+      );
+      renderTable();
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Students" });
+      renderErrorState(tableHost, err.message, load);
+      table = null;
     }
   };
 
@@ -282,41 +342,38 @@ function initStudents() {
         status: statusInput.value
       };
 
-      if (!MOCK_CONFIG.enabled) {
-        const endpoint = editIdInput.value
-          ? `/admin/students/${encodeURIComponent(editIdInput.value)}`
-          : "/admin/students";
-        await apiRequest(endpoint, {
-          method: editIdInput.value ? "PUT" : "POST",
-          body: JSON.stringify(payload)
-        });
-      }
+      const res = await saveAdminStudent(editIdInput.value, payload);
+      const saved = res?.item || { id: editIdInput.value || `STU-${Date.now()}`, ...payload };
 
       if (editIdInput.value) {
         const idx = students.findIndex((s) => s.id === editIdInput.value);
-        if (idx >= 0) students[idx] = { ...students[idx], ...payload };
+        if (idx >= 0) students[idx] = { ...students[idx], ...saved };
         showToast({ title: "Student Updated", message: `${payload.rollNumber} updated.`, type: "success" });
       } else {
-        students.unshift({ id: `STU-${Date.now()}`, ...payload });
+        students.unshift(saved);
         showToast({ title: "Student Added", message: `${payload.name} added to ${payload.classId}.`, type: "success" });
       }
       resetForm();
       renderTable();
     } catch (err) {
-      showToast({ title: "Save Failed", message: err.message, type: "danger" });
+      handleApiError(err, {
+        form,
+        fieldMap: { rollNumber: "studentRollInput", name: "studentNameInput", email: "studentEmailInput", classId: "studentClassInput" },
+        title: "Save Failed"
+      });
     } finally {
       setFormPending(saveBtn, false);
     }
   });
 
-  renderTable();
+  await load();
 }
 
 /* ==========================================================================
    Teacher Management (List / Add / Edit / Deactivate)
    ========================================================================== */
 
-function initTeachers() {
+async function initTeachers() {
   const form = document.getElementById("adminTeacherForm");
   const tableHost = document.getElementById("adminTeachersTable");
   if (!form || !tableHost) return;
@@ -333,7 +390,7 @@ function initTeachers() {
   const resetBtn = document.getElementById("addTeacherResetBtn");
   const saveBtn = document.getElementById("saveTeacherBtn");
 
-  const teachers = MOCK_ADMIN_DATA.teachers.map((t) => ({ ...t }));
+  let teachers = [];
   let table = null;
 
   const resetForm = () => {
@@ -388,9 +445,14 @@ function initTeachers() {
                 variant: nextStatus === "Inactive" ? "danger" : "primary"
               });
               if (!confirmed) return;
-              row.status = nextStatus;
-              renderTable();
-              showToast({ message: `${row.name} marked ${nextStatus}.`, type: "info" });
+              try {
+                await setAdminTeacherStatus(row.id, nextStatus);
+                row.status = nextStatus;
+                renderTable();
+                showToast({ message: `${row.name} marked ${nextStatus}.`, type: "info" });
+              } catch (err) {
+                handleApiError(err, { title: "Status Update Failed" });
+              }
             }
           }
         ])
@@ -408,6 +470,19 @@ function initTeachers() {
       });
     } else {
       table.updateRows(teachers);
+    }
+  };
+
+  const load = async () => {
+    renderLoadingState(tableHost, 4);
+    try {
+      const data = await getAdminTeachers();
+      teachers = (data.items || []).map((t) => ({ ...t }));
+      renderTable();
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Teachers" });
+      renderErrorState(tableHost, err.message, load);
+      table = null;
     }
   };
 
@@ -432,41 +507,38 @@ function initTeachers() {
         status: statusInput.value
       };
 
-      if (!MOCK_CONFIG.enabled) {
-        const endpoint = editIdInput.value
-          ? `/admin/teachers/${encodeURIComponent(editIdInput.value)}`
-          : "/admin/teachers";
-        await apiRequest(endpoint, {
-          method: editIdInput.value ? "PUT" : "POST",
-          body: JSON.stringify(payload)
-        });
-      }
+      const res = await saveAdminTeacher(editIdInput.value, payload);
+      const saved = res?.item || { id: editIdInput.value || `TCH-${Date.now()}`, ...payload };
 
       if (editIdInput.value) {
         const idx = teachers.findIndex((t) => t.id === editIdInput.value);
-        if (idx >= 0) teachers[idx] = { ...teachers[idx], ...payload };
+        if (idx >= 0) teachers[idx] = { ...teachers[idx], ...saved };
         showToast({ title: "Teacher Updated", message: `${payload.name} updated.`, type: "success" });
       } else {
-        teachers.unshift({ id: `TCH-${Date.now()}`, ...payload });
+        teachers.unshift(saved);
         showToast({ title: "Teacher Added", message: `${payload.name} added.`, type: "success" });
       }
       resetForm();
       renderTable();
     } catch (err) {
-      showToast({ title: "Save Failed", message: err.message, type: "danger" });
+      handleApiError(err, {
+        form,
+        fieldMap: { employeeCode: "teacherCodeInput", name: "teacherNameInput", email: "teacherEmailInput", department: "teacherDeptInput", designation: "teacherDesigInput" },
+        title: "Save Failed"
+      });
     } finally {
       setFormPending(saveBtn, false);
     }
   });
 
-  renderTable();
+  await load();
 }
 
 /* ==========================================================================
    Classes, Batches & Teacher/Class/Subject Assignments
    ========================================================================== */
 
-function initClassesAndAssignments() {
+async function initClassesAndAssignments() {
   const classForm = document.getElementById("adminClassForm");
   const classesTableHost = document.getElementById("adminClassesTable");
   const assignForm = document.getElementById("adminAssignmentForm");
@@ -487,30 +559,13 @@ function initClassesAndAssignments() {
   const assignSubjectSelect = document.getElementById("assignSubjectSelect");
   const saveAssignmentBtn = document.getElementById("saveAssignmentBtn");
 
-  const classes = MOCK_ADMIN_DATA.classes.map((c) => ({ ...c }));
-  const assignments = MOCK_ADMIN_DATA.assignments.map((a) => ({ ...a }));
-
-  populateSelect(
-    semesterInput,
-    MOCK_ADMIN_DATA.semesters,
-    "Select semester...",
-    (s) => s.id,
-    (s) => s.name
-  );
-  populateSelect(
-    assignTeacherSelect,
-    MOCK_ADMIN_DATA.teachers.filter((t) => t.status === "Active"),
-    "Select teacher...",
-    (t) => t.id,
-    (t) => `${t.name} (${t.department})`
-  );
-  populateSelect(
-    assignSubjectSelect,
-    MOCK_ADMIN_DATA.subjects,
-    "Select subject...",
-    (s) => s.code,
-    (s) => `${s.code} — ${s.name}`
-  );
+  let classes = [];
+  let semesters = [];
+  let teachers = [];
+  let subjects = [];
+  let assignments = [];
+  let classesTable = null;
+  let assignTable = null;
 
   const syncClassDropdown = () => {
     populateSelect(
@@ -518,13 +573,9 @@ function initClassesAndAssignments() {
       classes,
       "Select class/batch...",
       (c) => c.id,
-      (c) => `${c.batch} — ${c.programme} (${c.semesterLabel})`
+      (c) => `${c.batch} — ${c.programme} (${c.semesterLabel || c.semester})`
     );
   };
-  syncClassDropdown();
-
-  let classesTable = null;
-  let assignTable = null;
 
   const resetClassForm = () => {
     classForm.reset();
@@ -575,9 +626,14 @@ function initClassesAndAssignments() {
                 variant: nextStatus === "Inactive" ? "danger" : "primary"
               });
               if (!ok) return;
-              row.status = nextStatus;
-              renderClasses();
-              showToast({ message: `Batch ${row.batch} marked ${nextStatus}.`, type: "info" });
+              try {
+                await setAdminClassStatus(row.id, nextStatus);
+                row.status = nextStatus;
+                renderClasses();
+                showToast({ message: `Batch ${row.batch} marked ${nextStatus}.`, type: "info" });
+              } catch (err) {
+                handleApiError(err, { title: "Status Update Failed" });
+              }
             }
           }
         ])
@@ -625,10 +681,15 @@ function initClassesAndAssignments() {
                 variant: "danger"
               });
               if (!ok) return;
-              const idx = assignments.findIndex((a) => a.id === row.id);
-              if (idx >= 0) assignments.splice(idx, 1);
-              renderAssignments();
-              showToast({ message: "Assignment removed.", type: "info" });
+              try {
+                await deleteAdminAssignment(row.id);
+                const idx = assignments.findIndex((a) => a.id === row.id);
+                if (idx >= 0) assignments.splice(idx, 1);
+                renderAssignments();
+                showToast({ message: "Assignment removed.", type: "info" });
+              } catch (err) {
+                handleApiError(err, { title: "Remove Failed" });
+              }
             }
           }
         ])
@@ -649,6 +710,38 @@ function initClassesAndAssignments() {
     }
   };
 
+  const load = async () => {
+    renderLoadingState(classesTableHost, 4);
+    renderLoadingState(assignTableHost, 4);
+    try {
+      const data = await getAdminClassesAndAssignments();
+      classes = (data.classes || []).map((c) => ({ ...c }));
+      semesters = data.semesters || [];
+      teachers = data.teachers || [];
+      subjects = data.subjects || [];
+      assignments = (data.assignments || []).map((a) => ({ ...a }));
+
+      populateSelect(semesterInput, semesters, "Select semester...", (s) => s.id, (s) => s.name);
+      populateSelect(
+        assignTeacherSelect,
+        teachers.filter((t) => t.status === "Active"),
+        "Select teacher...",
+        (t) => t.id,
+        (t) => `${t.name} (${t.department})`
+      );
+      populateSelect(assignSubjectSelect, subjects, "Select subject...", (s) => s.code, (s) => `${s.code} — ${s.name}`);
+      syncClassDropdown();
+      renderClasses();
+      renderAssignments();
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Classes" });
+      renderErrorState(classesTableHost, err.message, load);
+      renderErrorState(assignTableHost, err.message, load);
+      classesTable = null;
+      assignTable = null;
+    }
+  };
+
   cancelClassBtn?.addEventListener("click", resetClassForm);
 
   classForm.addEventListener("submit", async (e) => {
@@ -657,7 +750,7 @@ function initClassesAndAssignments() {
 
     setFormPending(saveClassBtn, true, "Saving...");
     try {
-      const semObj = MOCK_ADMIN_DATA.semesters.find((s) => s.id === semesterInput.value);
+      const semObj = semesters.find((s) => s.id === semesterInput.value);
       const payload = {
         programme: programmeInput.value.trim(),
         semester: semesterInput.value,
@@ -666,23 +759,22 @@ function initClassesAndAssignments() {
         capacity: Number(capacityInput.value) || 60
       };
 
-      if (!MOCK_CONFIG.enabled) {
-        await apiRequest("/admin/classes", { method: "POST", body: JSON.stringify(payload) });
-      }
+      const res = await saveAdminClass(classEditId.value, payload);
+      const saved = res?.item || { id: classEditId.value || payload.batch, status: "Active", ...payload };
 
       if (classEditId.value) {
         const idx = classes.findIndex((c) => c.id === classEditId.value);
-        if (idx >= 0) classes[idx] = { ...classes[idx], ...payload };
+        if (idx >= 0) classes[idx] = { ...classes[idx], ...saved };
         showToast({ title: "Class Updated", message: `Batch ${payload.batch} updated.`, type: "success" });
       } else {
-        classes.unshift({ id: payload.batch, status: "Active", ...payload });
+        classes.unshift(saved);
         showToast({ title: "Class Added", message: `Batch ${payload.batch} created.`, type: "success" });
       }
       resetClassForm();
       syncClassDropdown();
       renderClasses();
     } catch (err) {
-      showToast({ title: "Save Failed", message: err.message, type: "danger" });
+      handleApiError(err, { form: classForm, title: "Save Failed" });
     } finally {
       setFormPending(saveClassBtn, false);
     }
@@ -692,8 +784,8 @@ function initClassesAndAssignments() {
     e.preventDefault();
     if (!validateRequiredFields(assignForm)) return;
 
-    const teacher = MOCK_ADMIN_DATA.teachers.find((t) => t.id === assignTeacherSelect.value);
-    const subject = MOCK_ADMIN_DATA.subjects.find((s) => s.code === assignSubjectSelect.value);
+    const teacher = teachers.find((t) => t.id === assignTeacherSelect.value);
+    const subject = subjects.find((s) => s.code === assignSubjectSelect.value);
     const classId = assignClassSelect.value;
     if (!teacher || !subject) return;
 
@@ -707,19 +799,15 @@ function initClassesAndAssignments() {
 
     setFormPending(saveAssignmentBtn, true, "Assigning...");
     try {
-      const entry = {
-        id: `ASN-${Date.now()}`,
+      const payload = {
         teacherId: teacher.id,
         teacherName: teacher.name,
         classId,
         subjectCode: subject.code,
-        subjectName: subject.name,
-        status: "Active"
+        subjectName: subject.name
       };
-      if (!MOCK_CONFIG.enabled) {
-        await apiRequest("/admin/assignments", { method: "POST", body: JSON.stringify(entry) });
-      }
-      assignments.unshift(entry);
+      const res = await createAdminAssignment(payload);
+      assignments.unshift(res?.item || { id: `ASN-${Date.now()}`, status: "Active", ...payload });
       assignForm.reset();
       clearFieldErrors(assignForm);
       renderAssignments();
@@ -729,21 +817,20 @@ function initClassesAndAssignments() {
         type: "success"
       });
     } catch (err) {
-      showToast({ title: "Assignment Failed", message: err.message, type: "danger" });
+      handleApiError(err, { form: assignForm, title: "Assignment Failed" });
     } finally {
       setFormPending(saveAssignmentBtn, false);
     }
   });
 
-  renderClasses();
-  renderAssignments();
+  await load();
 }
 
 /* ==========================================================================
    Subjects & Semesters Management
    ========================================================================== */
 
-function initSubjectsAndSemesters() {
+async function initSubjectsAndSemesters() {
   const subjectForm = document.getElementById("adminSubjectForm");
   const subjectsHost = document.getElementById("adminSubjectsTable");
   const semesterForm = document.getElementById("adminSemesterForm");
@@ -768,8 +855,10 @@ function initSubjectsAndSemesters() {
   const cancelSemesterBtn = document.getElementById("cancelSemesterEditBtn");
   const saveSemesterBtn = document.getElementById("saveSemesterBtn");
 
-  const subjects = MOCK_ADMIN_DATA.subjects.map((s) => ({ ...s }));
-  const semesters = MOCK_ADMIN_DATA.semesters.map((s) => ({ ...s }));
+  let subjects = [];
+  let semesters = [];
+  let subjectsTable = null;
+  let semestersTable = null;
 
   const syncSemesterDropdown = () => {
     populateSelect(
@@ -780,10 +869,6 @@ function initSubjectsAndSemesters() {
       (s) => `${s.name} (${s.academicYear})`
     );
   };
-  syncSemesterDropdown();
-
-  let subjectsTable = null;
-  let semestersTable = null;
 
   const resetSubjectForm = () => {
     subjectForm.reset();
@@ -842,9 +927,14 @@ function initSubjectsAndSemesters() {
                 variant: nextStatus === "Inactive" ? "danger" : "primary"
               });
               if (!ok) return;
-              row.status = nextStatus;
-              renderSubjects();
-              showToast({ message: `${row.code} marked ${nextStatus}.`, type: "info" });
+              try {
+                await setAdminSubjectStatus(row.id, nextStatus);
+                row.status = nextStatus;
+                renderSubjects();
+                showToast({ message: `${row.code} marked ${nextStatus}.`, type: "info" });
+              } catch (err) {
+                handleApiError(err, { title: "Status Update Failed" });
+              }
             }
           }
         ])
@@ -906,9 +996,14 @@ function initSubjectsAndSemesters() {
                 variant: nextStatus === "Inactive" ? "danger" : "primary"
               });
               if (!ok) return;
-              row.status = nextStatus;
-              renderSemesters();
-              showToast({ message: `${row.name} marked ${nextStatus}.`, type: "info" });
+              try {
+                await setAdminSemesterStatus(row.id, nextStatus);
+                row.status = nextStatus;
+                renderSemesters();
+                showToast({ message: `${row.name} marked ${nextStatus}.`, type: "info" });
+              } catch (err) {
+                handleApiError(err, { title: "Status Update Failed" });
+              }
             }
           }
         ])
@@ -929,6 +1024,25 @@ function initSubjectsAndSemesters() {
     }
   };
 
+  const load = async () => {
+    renderLoadingState(subjectsHost, 4);
+    renderLoadingState(semestersHost, 4);
+    try {
+      const data = await getAdminSubjectsAndSemesters();
+      subjects = (data.subjects || []).map((s) => ({ ...s }));
+      semesters = (data.semesters || []).map((s) => ({ ...s }));
+      syncSemesterDropdown();
+      renderSubjects();
+      renderSemesters();
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Academic Catalog" });
+      renderErrorState(subjectsHost, err.message, load);
+      renderErrorState(semestersHost, err.message, load);
+      subjectsTable = null;
+      semestersTable = null;
+    }
+  };
+
   cancelSubjectBtn?.addEventListener("click", resetSubjectForm);
   cancelSemesterBtn?.addEventListener("click", resetSemesterForm);
 
@@ -944,21 +1058,20 @@ function initSubjectsAndSemesters() {
         semester: subjectSemesterInput.value,
         credits: Number(subjectCreditsInput.value) || 4
       };
-      if (!MOCK_CONFIG.enabled) {
-        await apiRequest("/admin/subjects", { method: "POST", body: JSON.stringify(payload) });
-      }
+      const res = await saveAdminSubject(subjectEditId.value, payload);
+      const saved = res?.item || { id: subjectEditId.value || `SUB-${Date.now()}`, status: "Active", ...payload };
       if (subjectEditId.value) {
         const idx = subjects.findIndex((s) => s.id === subjectEditId.value);
-        if (idx >= 0) subjects[idx] = { ...subjects[idx], ...payload };
+        if (idx >= 0) subjects[idx] = { ...subjects[idx], ...saved };
         showToast({ title: "Subject Updated", message: `${payload.code} updated.`, type: "success" });
       } else {
-        subjects.unshift({ id: `SUB-${Date.now()}`, status: "Active", ...payload });
+        subjects.unshift(saved);
         showToast({ title: "Subject Added", message: `${payload.code} added.`, type: "success" });
       }
       resetSubjectForm();
       renderSubjects();
     } catch (err) {
-      showToast({ title: "Save Failed", message: err.message, type: "danger" });
+      handleApiError(err, { form: subjectForm, title: "Save Failed" });
     } finally {
       setFormPending(saveSubjectBtn, false);
     }
@@ -976,36 +1089,34 @@ function initSubjectsAndSemesters() {
         academicYear: semesterYearInput.value.trim(),
         status: semesterStatusInput.value
       };
-      if (!MOCK_CONFIG.enabled) {
-        await apiRequest("/admin/semesters", { method: "POST", body: JSON.stringify(payload) });
-      }
+      const res = await saveAdminSemester(semesterEditId.value, payload);
+      const saved = res?.item || { id: semesterEditId.value || payload.code.toLowerCase(), ...payload };
       if (semesterEditId.value) {
         const idx = semesters.findIndex((s) => s.id === semesterEditId.value);
-        if (idx >= 0) semesters[idx] = { ...semesters[idx], ...payload };
+        if (idx >= 0) semesters[idx] = { ...semesters[idx], ...saved };
         showToast({ title: "Semester Updated", message: `${payload.name} updated.`, type: "success" });
       } else {
-        semesters.unshift({ id: payload.code.toLowerCase(), ...payload });
+        semesters.unshift(saved);
         showToast({ title: "Semester Added", message: `${payload.name} added.`, type: "success" });
       }
       resetSemesterForm();
       syncSemesterDropdown();
       renderSemesters();
     } catch (err) {
-      showToast({ title: "Save Failed", message: err.message, type: "danger" });
+      handleApiError(err, { form: semesterForm, title: "Save Failed" });
     } finally {
       setFormPending(saveSemesterBtn, false);
     }
   });
 
-  renderSubjects();
-  renderSemesters();
+  await load();
 }
 
 /* ==========================================================================
    Weekly Timetable Management
    ========================================================================== */
 
-function initTimetable() {
+async function initTimetable() {
   const form = document.getElementById("adminTimetableForm");
   const tableHost = document.getElementById("adminTimetableTable");
   if (!form || !tableHost) return;
@@ -1024,17 +1135,15 @@ function initTimetable() {
   const cancelBtn = document.getElementById("cancelTtEditBtn");
   const saveBtn = document.getElementById("saveTtBtn");
 
-  populateSelect(classSelect, MOCK_ADMIN_DATA.classes, "Select class...", (c) => c.id, (c) => `${c.batch} — ${c.programme}`);
-  populateSelect(filterClass, MOCK_ADMIN_DATA.classes, "All Classes", (c) => c.id, (c) => c.batch);
-  populateSelect(subjectSelect, MOCK_ADMIN_DATA.subjects, "Select subject...", (s) => s.code, (s) => `${s.code} — ${s.name}`);
-  populateSelect(teacherSelect, MOCK_ADMIN_DATA.teachers.filter((t) => t.status === "Active"), "Select teacher...", (t) => t.id, (t) => t.name);
-
-  const slots = MOCK_ADMIN_DATA.timetableSlots.map((slot) => ({ ...slot }));
+  let slots = [];
+  let classes = [];
+  let subjects = [];
+  let teachers = [];
   let table = null;
 
-  const teacherNameOf = (id) => MOCK_ADMIN_DATA.teachers.find((t) => t.id === id)?.name || id;
+  const teacherNameOf = (id) => teachers.find((t) => t.id === id)?.name || id;
   const subjectLabelOf = (code) => {
-    const subj = MOCK_ADMIN_DATA.subjects.find((s) => s.code === code);
+    const subj = subjects.find((s) => s.code === code);
     return subj ? `${subj.code} — ${subj.name}` : code;
   };
 
@@ -1098,10 +1207,15 @@ function initTimetable() {
                 variant: "danger"
               });
               if (!ok) return;
-              const idx = slots.findIndex((item) => item.id === row.id);
-              if (idx >= 0) slots.splice(idx, 1);
-              renderTable();
-              showToast({ message: "Timetable slot removed.", type: "info" });
+              try {
+                await deleteAdminTimetableSlot(row.id);
+                const idx = slots.findIndex((item) => item.id === row.id);
+                if (idx >= 0) slots.splice(idx, 1);
+                renderTable();
+                showToast({ message: "Timetable slot removed.", type: "info" });
+              } catch (err) {
+                handleApiError(err, { title: "Delete Failed" });
+              }
             }
           }
         ])
@@ -1119,6 +1233,27 @@ function initTimetable() {
       });
     } else {
       table.updateRows(rows);
+    }
+  };
+
+  const load = async () => {
+    renderLoadingState(tableHost, 4);
+    try {
+      const data = await getAdminTimetable();
+      slots = (data.items || []).map((s) => ({ ...s }));
+      classes = data.classes || [];
+      subjects = data.subjects || [];
+      teachers = data.teachers || [];
+
+      populateSelect(classSelect, classes, "Select class...", (c) => c.id, (c) => `${c.batch} — ${c.programme}`);
+      populateSelect(filterClass, classes, "All Classes", (c) => c.id, (c) => c.batch);
+      populateSelect(subjectSelect, subjects, "Select subject...", (s) => s.code, (s) => `${s.code} — ${s.name}`);
+      populateSelect(teacherSelect, teachers.filter((t) => t.status === "Active"), "Select teacher...", (t) => t.id, (t) => t.name);
+      renderTable();
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Timetable" });
+      renderErrorState(tableHost, err.message, load);
+      table = null;
     }
   };
 
@@ -1144,34 +1279,33 @@ function initTimetable() {
         room: roomInput.value.trim() || "TBD",
         status: "Active"
       };
-      if (!MOCK_CONFIG.enabled) {
-        await apiRequest("/admin/timetable", { method: "POST", body: JSON.stringify(payload) });
-      }
+      const res = await saveAdminTimetableSlot(editIdInput.value, payload);
+      const saved = res?.item || { id: editIdInput.value || `TT-${Date.now()}`, ...payload };
       if (editIdInput.value) {
         const idx = slots.findIndex((s) => s.id === editIdInput.value);
-        if (idx >= 0) slots[idx] = { ...slots[idx], ...payload };
+        if (idx >= 0) slots[idx] = { ...slots[idx], ...saved };
         showToast({ title: "Period Updated", message: `${payload.day} ${payload.startTime} updated.`, type: "success" });
       } else {
-        slots.unshift({ id: `TT-${Date.now()}`, ...payload });
+        slots.unshift(saved);
         showToast({ title: "Period Scheduled", message: `${payload.subjectCode} added for ${payload.classId}.`, type: "success" });
       }
       resetForm();
       renderTable();
     } catch (err) {
-      showToast({ title: "Save Failed", message: err.message, type: "danger" });
+      handleApiError(err, { form, title: "Save Failed" });
     } finally {
       setFormPending(saveBtn, false);
     }
   });
 
-  renderTable();
+  await load();
 }
 
 /* ==========================================================================
    Weekends, Holidays & Schedule Exceptions
    ========================================================================== */
 
-function initHolidays() {
+async function initHolidays() {
   const weekendForm = document.getElementById("adminWeekendForm");
   const satCheck = document.getElementById("weekendSatCheck");
   const sunCheck = document.getElementById("weekendSunCheck");
@@ -1191,33 +1325,7 @@ function initHolidays() {
   const cancelBtn = document.getElementById("cancelHolidayEditBtn");
   const saveBtn = document.getElementById("saveHolidayBtn");
 
-  if (satCheck) satCheck.checked = MOCK_ADMIN_DATA.weekendSettings.saturdayOff;
-  if (sunCheck) sunCheck.checked = MOCK_ADMIN_DATA.weekendSettings.sundayOff;
-
-  weekendForm?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    setFormPending(saveWeekendBtn, true, "Saving...");
-    try {
-      const payload = {
-        saturdayOff: Boolean(satCheck?.checked),
-        sundayOff: Boolean(sunCheck?.checked)
-      };
-      if (!MOCK_CONFIG.enabled) {
-        await apiRequest("/admin/weekend-policy", { method: "PUT", body: JSON.stringify(payload) });
-      }
-      showToast({
-        title: "Weekend Policy Saved",
-        message: `Saturday off: ${payload.saturdayOff ? "Yes" : "No"}, Sunday off: ${payload.sundayOff ? "Yes" : "No"}.`,
-        type: "success"
-      });
-    } catch (err) {
-      showToast({ title: "Save Failed", message: err.message, type: "danger" });
-    } finally {
-      setFormPending(saveWeekendBtn, false);
-    }
-  });
-
-  const holidays = MOCK_ADMIN_DATA.holidays.map((h) => ({ ...h }));
+  let holidays = [];
   let table = null;
 
   const resetForm = () => {
@@ -1275,10 +1383,15 @@ function initHolidays() {
                 variant: "danger"
               });
               if (!ok) return;
-              const idx = holidays.findIndex((h) => h.id === row.id);
-              if (idx >= 0) holidays.splice(idx, 1);
-              renderTable();
-              showToast({ message: "Holiday/exception removed.", type: "info" });
+              try {
+                await deleteAdminHoliday(row.id);
+                const idx = holidays.findIndex((h) => h.id === row.id);
+                if (idx >= 0) holidays.splice(idx, 1);
+                renderTable();
+                showToast({ message: "Holiday/exception removed.", type: "info" });
+              } catch (err) {
+                handleApiError(err, { title: "Delete Failed" });
+              }
             }
           }
         ])
@@ -1299,6 +1412,43 @@ function initHolidays() {
     }
   };
 
+  const load = async () => {
+    renderLoadingState(tableHost, 4);
+    try {
+      const data = await getAdminHolidays();
+      const weekend = data.weekendSettings || { saturdayOff: true, sundayOff: true };
+      if (satCheck) satCheck.checked = Boolean(weekend.saturdayOff);
+      if (sunCheck) sunCheck.checked = Boolean(weekend.sundayOff);
+      holidays = (data.items || []).map((h) => ({ ...h }));
+      renderTable();
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Holidays" });
+      renderErrorState(tableHost, err.message, load);
+      table = null;
+    }
+  };
+
+  weekendForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    setFormPending(saveWeekendBtn, true, "Saving...");
+    try {
+      const payload = {
+        saturdayOff: Boolean(satCheck?.checked),
+        sundayOff: Boolean(sunCheck?.checked)
+      };
+      await saveAdminWeekendPolicy(payload);
+      showToast({
+        title: "Weekend Policy Saved",
+        message: `Saturday off: ${payload.saturdayOff ? "Yes" : "No"}, Sunday off: ${payload.sundayOff ? "Yes" : "No"}.`,
+        type: "success"
+      });
+    } catch (err) {
+      handleApiError(err, { title: "Save Failed" });
+    } finally {
+      setFormPending(saveWeekendBtn, false);
+    }
+  });
+
   cancelBtn?.addEventListener("click", resetForm);
 
   holidayForm.addEventListener("submit", async (e) => {
@@ -1314,34 +1464,33 @@ function initHolidays() {
         scope: scopeInput.value.trim(),
         note: noteInput.value.trim() || "—"
       };
-      if (!MOCK_CONFIG.enabled) {
-        await apiRequest("/admin/holidays", { method: "POST", body: JSON.stringify(payload) });
-      }
+      const res = await saveAdminHoliday(editIdInput.value, payload);
+      const saved = res?.item || { id: editIdInput.value || `HOL-${Date.now()}`, ...payload };
       if (editIdInput.value) {
         const idx = holidays.findIndex((h) => h.id === editIdInput.value);
-        if (idx >= 0) holidays[idx] = { ...holidays[idx], ...payload };
+        if (idx >= 0) holidays[idx] = { ...holidays[idx], ...saved };
         showToast({ title: "Entry Updated", message: `${payload.title} updated.`, type: "success" });
       } else {
-        holidays.unshift({ id: `HOL-${Date.now()}`, ...payload });
+        holidays.unshift(saved);
         showToast({ title: "Entry Added", message: `${payload.title} (${payload.date}) saved.`, type: "success" });
       }
       resetForm();
       renderTable();
     } catch (err) {
-      showToast({ title: "Save Failed", message: err.message, type: "danger" });
+      handleApiError(err, { form: holidayForm, title: "Save Failed" });
     } finally {
       setFormPending(saveBtn, false);
     }
   });
 
-  renderTable();
+  await load();
 }
 
 /* ==========================================================================
    Institution-Wide Reports
    ========================================================================== */
 
-function initReports() {
+async function initReports() {
   const statsHost = document.getElementById("adminReportStatsRow");
   const filterHost = document.getElementById("adminReportFilters");
   const tableHost = document.getElementById("adminReportTable");
@@ -1352,12 +1501,10 @@ function initReports() {
   const downloadBtn = document.getElementById("adminDownloadReportBtn");
   if (!filterHost || !tableHost) return;
 
-  populateSelect(classFilter, MOCK_ADMIN_DATA.classes, "All Classes", (c) => c.id, (c) => `${c.batch} (${c.semesterLabel})`);
-  populateSelect(teacherFilter, MOCK_ADMIN_DATA.teachers, "All Teachers", (t) => t.id, (t) => t.name);
-  populateSelect(studentFilter, MOCK_ADMIN_DATA.students, "All Students", (s) => s.classId, (s) => `${s.rollNumber} — ${s.name} (${s.classId})`);
-
   let barValues = {};
-  let filteredRows = [...MOCK_ADMIN_DATA.reportRecords];
+  let filteredRows = [];
+  let table = null;
+  let dropdownsReady = false;
 
   const renderSummaryCards = (rows) => {
     if (!statsHost) return;
@@ -1381,104 +1528,103 @@ function initReports() {
     statsHost.replaceChildren(frag);
   };
 
-  const table = createDataTable({
-    container: tableHost,
-    columns: [
-      { key: "date", label: "Date" },
-      { key: "classId", label: "Class" },
-      { key: "subjectCode", label: "Code" },
-      { key: "subject", label: "Subject" },
-      { key: "teacherName", label: "Teacher" },
-      { key: "present", label: "Present" },
-      { key: "absent", label: "Absent" },
-      {
-        key: "sessionState",
-        label: "Session State",
-        render: (row) => row.sessionState === "Not Conducted"
-          ? createStatusBadge("not-conducted")
-          : createStatusBadge("present")
-      },
-      {
-        key: "percentage",
-        label: "Attendance %",
-        render: (row) => (typeof row.percentage === "number" ? `${row.percentage}%` : "Excluded")
-      }
-    ],
-    rows: filteredRows,
-    pageSize: 8,
-    searchPlaceholder: "Search class, subject, or teacher...",
-    emptyMessage: "No institution report records match the selected filters."
+  const getCombinedFilters = () => ({
+    classId: classFilter?.value || "",
+    teacherId: teacherFilter?.value || "",
+    studentClassId: studentFilter?.value || "",
+    ...barValues
   });
 
-  const applyFilters = () => {
-    const classVal = classFilter?.value || "";
-    const teacherVal = teacherFilter?.value || "";
-    const studentBatchVal = studentFilter?.value || "";
+  const load = async () => {
+    if (!table) renderLoadingState(tableHost, 4);
+    try {
+      const data = await getAdminReports(getCombinedFilters());
+      filteredRows = data.records || [];
 
-    filteredRows = MOCK_ADMIN_DATA.reportRecords.filter((r) => {
-      if (classVal && r.classId !== classVal) return false;
-      if (studentBatchVal && r.classId !== studentBatchVal) return false;
-      if (teacherVal && r.teacherId !== teacherVal) return false;
-      if (barValues.dateFrom && r.date < barValues.dateFrom) return false;
-      if (barValues.dateTo && r.date > barValues.dateTo) return false;
-      if (barValues.month && r.month !== barValues.month) return false;
-      if (barValues.semester && r.semester !== barValues.semester) return false;
-      if (barValues.subject && r.subjectCode !== barValues.subject) return false;
-      return true;
-    });
+      if (!dropdownsReady) {
+        populateSelect(classFilter, data.classes || [], "All Classes", (c) => c.id, (c) => `${c.batch} (${c.semesterLabel || c.semester})`);
+        populateSelect(teacherFilter, data.teachers || [], "All Teachers", (t) => t.id, (t) => t.name);
+        populateSelect(studentFilter, data.students || [], "All Students", (s) => s.classId, (s) => `${s.rollNumber} — ${s.name} (${s.classId})`);
 
-    table.updateRows(filteredRows);
-    renderSummaryCards(filteredRows);
+        createFilterBar({
+          container: filterHost,
+          semesters: data.semesters || [],
+          subjects: data.subjects || [],
+          onChange: (values) => {
+            barValues = values;
+            load();
+          }
+        });
+        dropdownsReady = true;
+      }
+
+      renderSummaryCards(filteredRows);
+
+      if (!table) {
+        table = createDataTable({
+          container: tableHost,
+          columns: [
+            { key: "date", label: "Date" },
+            { key: "classId", label: "Class" },
+            { key: "subjectCode", label: "Code" },
+            { key: "subject", label: "Subject" },
+            { key: "teacherName", label: "Teacher" },
+            { key: "present", label: "Present" },
+            { key: "absent", label: "Absent" },
+            {
+              key: "sessionState",
+              label: "Session State",
+              render: (row) => row.sessionState === "Not Conducted"
+                ? createStatusBadge("not-conducted")
+                : createStatusBadge("present")
+            },
+            {
+              key: "percentage",
+              label: "Attendance %",
+              render: (row) => (typeof row.percentage === "number" ? `${row.percentage}%` : "Excluded")
+            }
+          ],
+          rows: filteredRows,
+          pageSize: 8,
+          searchPlaceholder: "Search class, subject, or teacher...",
+          emptyMessage: "No institution report records match the selected filters."
+        });
+      } else {
+        table.updateRows(filteredRows);
+      }
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Reports" });
+      renderErrorState(tableHost, err.message, load);
+      table = null;
+    }
   };
 
-  createFilterBar({
-    container: filterHost,
-    semesters: MOCK_ADMIN_DATA.semesters.map((s) => ({ value: s.id, label: s.name })),
-    subjects: MOCK_ADMIN_DATA.subjects.map((s) => ({ value: s.code, label: `${s.code} — ${s.name}` })),
-    onChange: (values) => {
-      barValues = values;
-      applyFilters();
-    }
-  });
-
   [classFilter, teacherFilter, studentFilter].forEach((el) => {
-    el?.addEventListener("change", applyFilters);
+    el?.addEventListener("change", load);
   });
-
-  renderSummaryCards(filteredRows);
 
   printBtn?.addEventListener("click", () => window.print());
 
-  downloadBtn?.addEventListener("click", () => {
-    const header = ["Date", "Class", "Code", "Subject", "Teacher", "Present", "Absent", "Session State", "Percentage"];
-    const lines = filteredRows.map((r) => [
-      r.date,
-      r.classId,
-      r.subjectCode,
-      `"${r.subject}"`,
-      `"${r.teacherName}"`,
-      r.present,
-      r.absent,
-      r.sessionState,
-      typeof r.percentage === "number" ? `${r.percentage}%` : "Excluded"
-    ].join(","));
-    const csv = [header.join(","), ...lines].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "institution-attendance-report.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast({ message: "Institution report CSV downloaded.", type: "success" });
+  downloadBtn?.addEventListener("click", async () => {
+    setFormPending(downloadBtn, true, "Exporting...");
+    try {
+      await exportAdminReport(getCombinedFilters(), filteredRows);
+      showToast({ message: "Institution report CSV downloaded.", type: "success" });
+    } catch (err) {
+      handleApiError(err, { title: "Export Failed" });
+    } finally {
+      setFormPending(downloadBtn, false);
+    }
   });
+
+  await load();
 }
 
 /* ==========================================================================
    System Settings
    ========================================================================== */
 
-function initSettings() {
+async function initSettings() {
   const form = document.getElementById("adminSettingsForm");
   if (!form) return;
 
@@ -1492,23 +1638,30 @@ function initSettings() {
   const resetBtn = document.getElementById("resetSettingsBtn");
   const saveBtn = document.getElementById("saveSettingsBtn");
 
-  const loadValues = () => {
-    const s = MOCK_ADMIN_DATA.settings;
-    instInput.value = s.institutionName;
-    tzInput.value = s.timezone;
-    yearInput.value = s.academicYear;
-    minAttInput.value = String(s.minAttendancePct);
-    qrInput.value = String(s.qrRotationSeconds);
-    corrInput.value = String(s.allowLateCorrectionHours);
-    emailInput.value = s.adminEmail;
+  let baselineSettings = {};
+
+  const applyValues = (s) => {
+    instInput.value = s.institutionName || "";
+    tzInput.value = s.timezone || "Asia/Kolkata";
+    yearInput.value = s.academicYear || "";
+    minAttInput.value = s.minAttendancePct !== undefined ? String(s.minAttendancePct) : "";
+    qrInput.value = s.qrRotationSeconds !== undefined ? String(s.qrRotationSeconds) : "";
+    corrInput.value = s.allowLateCorrectionHours !== undefined ? String(s.allowLateCorrectionHours) : "";
+    emailInput.value = s.adminEmail || "";
     clearFieldErrors(form);
   };
 
-  loadValues();
+  try {
+    const data = await getAdminSettings();
+    baselineSettings = data.settings || {};
+    applyValues(baselineSettings);
+  } catch (err) {
+    handleApiError(err, { title: "Unable to Load Settings" });
+  }
 
   resetBtn?.addEventListener("click", () => {
-    loadValues();
-    showToast({ message: "Settings restored to current defaults.", type: "info" });
+    applyValues(baselineSettings);
+    showToast({ message: "Settings restored to loaded values.", type: "info" });
   });
 
   form.addEventListener("submit", async (e) => {
@@ -1526,19 +1679,29 @@ function initSettings() {
         allowLateCorrectionHours: Number(corrInput.value),
         adminEmail: emailInput.value.trim()
       };
-      if (!MOCK_CONFIG.enabled) {
-        await apiRequest("/admin/settings", { method: "PUT", body: JSON.stringify(payload) });
-      }
-      Object.assign(MOCK_ADMIN_DATA.settings, payload);
+      const res = await saveAdminSettings(payload);
+      baselineSettings = res?.settings || payload;
       showToast({
         title: "Settings Saved",
-        message: MOCK_CONFIG.enabled
+        message: res?.devPreview
           ? "Preview updated in development mode (connect backend API to persist)."
           : "System settings saved.",
         type: "success"
       });
     } catch (err) {
-      showToast({ title: "Save Failed", message: err.message, type: "danger" });
+      handleApiError(err, {
+        form,
+        fieldMap: {
+          institutionName: "settingInstitutionName",
+          timezone: "settingTimezone",
+          academicYear: "settingAcademicYear",
+          minAttendancePct: "settingMinAttendance",
+          qrRotationSeconds: "settingQrRotation",
+          allowLateCorrectionHours: "settingCorrectionWindow",
+          adminEmail: "settingAdminEmail"
+        },
+        title: "Save Failed"
+      });
     } finally {
       setFormPending(saveBtn, false);
     }
