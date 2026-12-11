@@ -35,19 +35,19 @@
 - [x] Mobile bottom navigation.
 
 ## Phase 4 — Teacher portal
-- [ ] Teacher login UI.
-- [ ] Teacher dashboard and class overview.
-- [ ] Assigned periods/timetable view.
-- [ ] Student roster with search and pagination.
-- [ ] Attendance draft status controls.
-- [ ] QR scanner screen and camera permission states.
-- [ ] Duplicate-scan feedback UI.
-- [ ] Manual attendance workflow.
-- [ ] Live draft counts for present, absent and not marked.
-- [ ] Submit attendance confirmation and result state.
-- [ ] Not-conducted form with required reason.
-- [ ] Permitted correction UI with reason field.
-- [ ] Teacher reports and profile screen.
+- [x] Teacher login UI.
+- [x] Teacher dashboard and class overview.
+- [x] Assigned periods/timetable view.
+- [x] Student roster with search and pagination.
+- [x] Attendance draft status controls.
+- [x] QR scanner screen and camera permission states.
+- [x] Duplicate-scan feedback UI.
+- [x] Manual attendance workflow.
+- [x] Live draft counts for present, absent and not marked.
+- [x] Submit attendance confirmation and result state.
+- [x] Not-conducted form with required reason.
+- [x] Permitted correction UI with reason field.
+- [x] Teacher reports and profile screen.
 
 ## Phase 5 — Super Admin portal
 - [ ] Admin login UI.

@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -14,17 +14,18 @@
   <main id="sc-page-content">
     <div class="sc-page-header">
       <h1 class="sc-page-title">Assigned Timetable</h1>
-      <span class="sc-badge sc-badge-not-marked">Phase 1 Scaffold</span>
+      <span class="sc-label-muted">Weekdays (Mon–Fri) • Default Weekends Off</span>
     </div>
+
     <section class="sc-surface-card">
-      <h2 class="sc-section-title">Foundation Ready</h2>
-      <p class="sc-label-muted mb-0">
-        This page uses the shared institutional header, responsive navigation, and design tokens.
-        Role-specific components will be added in upcoming phases.
-      </p>
+      <div id="teacherTimetableDayPills" class="sc-day-pills mb-4" role="group" aria-label="Select day of week"></div>
+      <h2 id="teacherTimetableDayHeading" class="sc-section-title">Monday Assigned Periods</h2>
+      <div id="teacherTimetableDayList"></div>
     </section>
   </main>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script type="module" src="../assets/js/app.js"></script>
+  <script type="module" src="../assets/js/teacher-portal.js"></script>
 </body>
 </html>
