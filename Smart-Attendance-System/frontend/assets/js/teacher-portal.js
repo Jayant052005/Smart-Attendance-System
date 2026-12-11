@@ -1,16 +1,30 @@
 /**
  * Teacher Portal Module
  * Powers dashboard, assigned timetable, QR/manual attendance capture,
- * not-conducted workflow, permitted corrections, roster, reports, and profile.
+ * not-conducted workflow, permitted corrections, roster, reports, and profile
+ * through the unified frontend data-service boundary.
  */
 
-import { MOCK_CONFIG, MOCK_TEACHER_DATA } from "./mock-data.js";
+import {
+  exportTeacherReport,
+  getTeacherClassRosters,
+  getTeacherDashboard,
+  getTeacherProfile,
+  getTeacherReports,
+  getTeacherSessionsData,
+  getTeacherTimetable,
+  markSessionNotConducted,
+  submitAttendanceCorrection,
+  submitTeacherAttendance,
+  submitTeacherQrScan,
+  updateTeacherProfile
+} from "./data-service.js";
+import { handleApiError } from "./api.js";
 import { createStatCard, createStatusBadge, createProgressRing } from "./components/cards.js";
 import { createDataTable } from "./components/data-table.js";
 import { createFilterBar } from "./components/filters.js";
-import { renderEmptyState, showConfirmModal, showToast } from "./components/feedback.js";
+import { renderEmptyState, renderErrorState, renderLoadingState, showConfirmModal, showToast } from "./components/feedback.js";
 import { validateRequiredFields, clearFieldErrors, setFormPending } from "./forms.js";
-import { apiRequest } from "./api.js";
 
 const SESSION_BADGE_MAP = {
   submitted: { label: "Submitted", className: "sc-badge-present", icon: "bi-check-circle-fill" },
@@ -49,12 +63,12 @@ function computeRosterCounts(roster, sessionState) {
     else notMarked += 1;
   });
   const marked = present + absent;
-  const percentage = marked > 0 ? Math.round((present / roster.length) * 100) : null;
+  const percentage = marked > 0 && roster.length > 0 ? Math.round((present / roster.length) * 100) : null;
   return { total: roster.length, present, absent, notMarked, percentage };
 }
 
-function getSessionRosterCopy(session) {
-  const base = MOCK_TEACHER_DATA.rosters[session.classId] || [];
+function getSessionRosterCopy(rostersMap, session) {
+  const base = rostersMap?.[session.classId] || [];
   return base.map((student) => {
     if (session.sessionState === "pending") {
       return { ...student, status: "not-marked" };
@@ -67,8 +81,7 @@ function getSessionRosterCopy(session) {
    Teacher Dashboard
    ========================================================================== */
 
-function initDashboard() {
-  const { profile, assignedSessions, recentActivity } = MOCK_TEACHER_DATA;
+async function initDashboard() {
   const welcomeName = document.getElementById("teacherWelcomeName");
   const welcomeMeta = document.getElementById("teacherWelcomeMeta");
   const sessionSelect = document.getElementById("teacherSessionSelect");
@@ -81,204 +94,248 @@ function initDashboard() {
   const scanLink = document.getElementById("teacherScanQrLink");
   const manualLink = document.getElementById("teacherManualLink");
 
-  if (welcomeName) welcomeName.textContent = `Welcome back, ${profile.name}`;
-  if (welcomeMeta) welcomeMeta.textContent = `${profile.designation} • ${profile.department}`;
+  const load = async () => {
+    renderLoadingState(ringHost, 3);
+    renderLoadingState(rosterHost, 4);
+    renderLoadingState(activityHost, 3);
 
-  if (sessionSelect) {
-    assignedSessions.forEach((s) => {
-      const opt = createEl("option", "", `${s.period} • ${s.subjectCode} (${s.classId})`);
-      opt.value = s.id;
-      sessionSelect.appendChild(opt);
-    });
-  }
+    try {
+      const data = await getTeacherDashboard();
+      const profile = data.profile || {};
+      const assignedSessions = data.assignedSessions || [];
+      const recentActivity = data.recentActivity || [];
+      const rostersMap = data.rosters || {};
 
-  let rosterTable = null;
+      if (welcomeName) welcomeName.textContent = `Welcome back, ${profile.name || "Teacher"}`;
+      if (welcomeMeta) welcomeMeta.textContent = `${profile.designation || ""} • ${profile.department || ""}`.replace(/^[ •]+|[ •]+$/g, "");
 
-  const renderSession = (sessionId) => {
-    const session = assignedSessions.find((s) => s.id === sessionId) || assignedSessions[0];
-    if (!session) return;
-
-    const roster = getSessionRosterCopy(session);
-    const counts = computeRosterCounts(roster, session.sessionState);
-
-    if (classMeta) {
-      classMeta.textContent = `${session.subjectCode} — ${session.subject} • ${session.className} • ${session.time} • ${session.room}`;
-    }
-    if (sessionBadgeWrap) {
-      sessionBadgeWrap.replaceChildren(createSessionBadge(session.sessionState));
-    }
-    if (scanLink) scanLink.href = `take-attendance.html?session=${encodeURIComponent(session.id)}&mode=qr`;
-    if (manualLink) manualLink.href = `take-attendance.html?session=${encodeURIComponent(session.id)}&mode=manual`;
-
-    if (statsHost) {
-      const cards = [
-        { label: "Total Students", value: counts.total, icon: "bi-people", accent: "primary" },
-        { label: "Present", value: counts.present, icon: "bi-check2-circle", accent: "present" },
-        { label: "Absent", value: counts.absent, icon: "bi-x-circle", accent: "absent" },
-        {
-          label: "Attendance %",
-          value: counts.percentage !== null ? `${counts.percentage}%` : "N/A",
-          icon: "bi-percent",
-          accent: "purple",
-          subtitle: session.sessionState === "not-conducted" ? "Excluded (Not Conducted)" : ""
-        }
-      ];
-      const frag = document.createDocumentFragment();
-      cards.forEach((c) => {
-        const col = createEl("div", "col-12 col-sm-6 col-xl-3");
-        col.appendChild(createStatCard(c));
-        frag.appendChild(col);
-      });
-      statsHost.replaceChildren(frag);
-    }
-
-    if (ringHost) {
-      if (session.sessionState === "not-conducted") {
-        renderEmptyState(
-          ringHost,
-          `Session marked Not Conducted (${session.notConductedReason || "Excluded from absence count"}).`,
-          "bi-slash-circle"
-        );
-      } else {
-        ringHost.replaceChildren(
-          createProgressRing({
-            percentage: counts.percentage ?? 0,
-            caption: session.period,
-            breakdown: [
-              { key: "present", label: "Present", count: counts.present },
-              { key: "absent", label: "Absent", count: counts.absent },
-              { key: "not-marked", label: "Not Marked", count: counts.notMarked }
-            ]
-          })
-        );
-      }
-    }
-
-    if (rosterHost) {
-      const rows = roster.map((r) => ({
-        ...r,
-        displayStatus: session.sessionState === "not-conducted" ? "not-conducted" : r.status
-      }));
-      if (!rosterTable) {
-        rosterTable = createDataTable({
-          container: rosterHost,
-          columns: [
-            { key: "rollNumber", label: "Roll No" },
-            { key: "name", label: "Student Name" },
-            { key: "batch", label: "Batch" },
-            {
-              key: "displayStatus",
-              label: "Session Status",
-              render: (row) => createStatusBadge(row.displayStatus)
-            }
-          ],
-          rows,
-          pageSize: 6,
-          searchPlaceholder: "Search roll number or student...",
-          emptyMessage: "No students enrolled in this class."
+      if (sessionSelect) {
+        const opts = assignedSessions.map((s) => {
+          const opt = createEl("option", "", `${s.period} • ${s.subjectCode} (${s.classId})`);
+          opt.value = s.id;
+          return opt;
         });
-      } else {
-        rosterTable.updateRows(rows);
+        sessionSelect.replaceChildren(...opts);
       }
+
+      let rosterTable = null;
+
+      const renderSession = (sessionId) => {
+        const session = assignedSessions.find((s) => s.id === sessionId) || assignedSessions[0];
+        if (!session) {
+          renderEmptyState(ringHost, "No assigned sessions found.", "bi-calendar-x");
+          renderEmptyState(rosterHost, "No class roster available.", "bi-people");
+          return;
+        }
+
+        const roster = getSessionRosterCopy(rostersMap, session);
+        const counts = computeRosterCounts(roster, session.sessionState);
+
+        if (classMeta) {
+          classMeta.textContent = `${session.subjectCode} — ${session.subject} • ${session.className} • ${session.time} • ${session.room}`;
+        }
+        if (sessionBadgeWrap) {
+          sessionBadgeWrap.replaceChildren(createSessionBadge(session.sessionState));
+        }
+        if (scanLink) scanLink.href = `take-attendance.html?session=${encodeURIComponent(session.id)}&mode=qr`;
+        if (manualLink) manualLink.href = `take-attendance.html?session=${encodeURIComponent(session.id)}&mode=manual`;
+
+        if (statsHost) {
+          const cards = [
+            { label: "Total Students", value: counts.total, icon: "bi-people", accent: "primary" },
+            { label: "Present", value: counts.present, icon: "bi-check2-circle", accent: "present" },
+            { label: "Absent", value: counts.absent, icon: "bi-x-circle", accent: "absent" },
+            {
+              label: "Attendance %",
+              value: counts.percentage !== null ? `${counts.percentage}%` : "N/A",
+              icon: "bi-percent",
+              accent: "purple",
+              subtitle: session.sessionState === "not-conducted" ? "Excluded (Not Conducted)" : ""
+            }
+          ];
+          const frag = document.createDocumentFragment();
+          cards.forEach((c) => {
+            const col = createEl("div", "col-12 col-sm-6 col-xl-3");
+            col.appendChild(createStatCard(c));
+            frag.appendChild(col);
+          });
+          statsHost.replaceChildren(frag);
+        }
+
+        if (ringHost) {
+          if (session.sessionState === "not-conducted") {
+            renderEmptyState(
+              ringHost,
+              `Session marked Not Conducted (${session.notConductedReason || "Excluded from absence count"}).`,
+              "bi-slash-circle"
+            );
+          } else {
+            ringHost.replaceChildren(
+              createProgressRing({
+                percentage: counts.percentage ?? 0,
+                caption: session.period,
+                breakdown: [
+                  { key: "present", label: "Present", count: counts.present },
+                  { key: "absent", label: "Absent", count: counts.absent },
+                  { key: "not-marked", label: "Not Marked", count: counts.notMarked }
+                ]
+              })
+            );
+          }
+        }
+
+        if (rosterHost) {
+          const rows = roster.map((r) => ({
+            ...r,
+            displayStatus: session.sessionState === "not-conducted" ? "not-conducted" : r.status
+          }));
+          if (!rosterTable) {
+            rosterTable = createDataTable({
+              container: rosterHost,
+              columns: [
+                { key: "rollNumber", label: "Roll No" },
+                { key: "name", label: "Student Name" },
+                { key: "batch", label: "Batch" },
+                {
+                  key: "displayStatus",
+                  label: "Session Status",
+                  render: (row) => createStatusBadge(row.displayStatus)
+                }
+              ],
+              rows,
+              pageSize: 6,
+              searchPlaceholder: "Search roll number or student...",
+              emptyMessage: "No students enrolled in this class."
+            });
+          } else {
+            rosterTable.updateRows(rows);
+          }
+        }
+      };
+
+      sessionSelect?.addEventListener("change", (e) => renderSession(e.target.value));
+      renderSession(assignedSessions[0]?.id);
+
+      if (activityHost) {
+        if (!recentActivity.length) {
+          renderEmptyState(activityHost, "No recent activity.", "bi-clock-history");
+        } else {
+          const frag = document.createDocumentFragment();
+          recentActivity.forEach((act) => {
+            const row = createEl("div", "sc-list-item");
+            const left = createEl("div");
+            left.append(
+              createEl("div", "fw-medium", act.title),
+              createEl("div", "sc-label-muted", act.timestamp)
+            );
+            row.append(left, createStatusBadge(act.status));
+            frag.appendChild(row);
+          });
+          activityHost.replaceChildren(frag);
+        }
+      }
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Teacher Dashboard" });
+      renderErrorState(rosterHost, err.message, load);
+      renderEmptyState(ringHost, "Overview unavailable.", "bi-exclamation-circle");
+      renderEmptyState(activityHost, "Activity unavailable.", "bi-exclamation-circle");
     }
   };
 
-  sessionSelect?.addEventListener("change", (e) => renderSession(e.target.value));
-  renderSession(assignedSessions[0]?.id);
-
-  if (activityHost) {
-    if (!recentActivity.length) {
-      renderEmptyState(activityHost, "No recent activity.", "bi-clock-history");
-    } else {
-      const frag = document.createDocumentFragment();
-      recentActivity.forEach((act) => {
-        const row = createEl("div", "sc-list-item");
-        const left = createEl("div");
-        left.append(
-          createEl("div", "fw-medium", act.title),
-          createEl("div", "sc-label-muted", act.timestamp)
-        );
-        row.append(left, createStatusBadge(act.status));
-        frag.appendChild(row);
-      });
-      activityHost.replaceChildren(frag);
-    }
-  }
+  await load();
 }
 
 /* ==========================================================================
    Teacher Assigned Timetable
    ========================================================================== */
 
-function initTimetable() {
-  const days = Object.keys(MOCK_TEACHER_DATA.weeklyTimetable);
+async function initTimetable() {
   const pillsHost = document.getElementById("teacherTimetableDayPills");
   const listHost = document.getElementById("teacherTimetableDayList");
   const dayHeading = document.getElementById("teacherTimetableDayHeading");
   if (!pillsHost || !listHost) return;
 
-  let selectedDay = "Monday";
-
-  const renderDay = () => {
-    if (dayHeading) dayHeading.textContent = `${selectedDay} Assigned Periods`;
-    pillsHost.querySelectorAll("button").forEach((btn) => {
-      const active = btn.dataset.day === selectedDay;
-      btn.className = `btn sc-touch-target ${active ? "btn-primary" : "btn-outline-secondary"}`;
-      btn.setAttribute("aria-pressed", String(active));
-    });
-
-    const periods = MOCK_TEACHER_DATA.weeklyTimetable[selectedDay] || [];
-    if (!periods.length) {
-      const msg = selectedDay === "Saturday" || selectedDay === "Sunday"
-        ? `No classes scheduled on ${selectedDay} (default non-teaching day).`
-        : `No assigned periods for ${selectedDay}.`;
-      renderEmptyState(listHost, msg, "bi-calendar-x");
-      return;
-    }
-
-    const frag = document.createDocumentFragment();
-    periods.forEach((p) => {
-      const row = createEl("div", "sc-list-item");
-      const left = createEl("div");
-      left.append(
-        createEl("div", "fw-semibold", `${p.subjectCode} — ${p.subject}`),
-        createEl("div", "sc-label-muted", `${p.time} • ${p.className} • ${p.room}`)
-      );
-
-      const right = createEl("div", "d-flex flex-wrap align-items-center gap-2");
-      right.appendChild(createSessionBadge(p.status));
-
-      if (p.sessionId) {
-        const action = createEl("a", "btn btn-sm btn-outline-primary sc-touch-target d-inline-flex align-items-center", "Take Attendance");
-        action.href = `take-attendance.html?session=${encodeURIComponent(p.sessionId)}`;
-        right.appendChild(action);
+  const load = async () => {
+    renderLoadingState(listHost, 4);
+    try {
+      const data = await getTeacherTimetable();
+      const weeklyTimetable = data.weeklyTimetable || {};
+      const days = Object.keys(weeklyTimetable);
+      if (!days.length) {
+        renderEmptyState(listHost, "No assigned timetable available.", "bi-calendar-x");
+        return;
       }
 
-      row.append(left, right);
-      frag.appendChild(row);
-    });
-    listHost.replaceChildren(frag);
+      let selectedDay = days[0];
+
+      const renderDay = () => {
+        if (dayHeading) dayHeading.textContent = `${selectedDay} Assigned Periods`;
+        pillsHost.querySelectorAll("button").forEach((btn) => {
+          const active = btn.dataset.day === selectedDay;
+          btn.className = `btn sc-touch-target ${active ? "btn-primary" : "btn-outline-secondary"}`;
+          btn.setAttribute("aria-pressed", String(active));
+        });
+
+        const periods = weeklyTimetable[selectedDay] || [];
+        if (!periods.length) {
+          const msg = selectedDay === "Saturday" || selectedDay === "Sunday"
+            ? `No classes scheduled on ${selectedDay} (default non-teaching day).`
+            : `No assigned periods for ${selectedDay}.`;
+          renderEmptyState(listHost, msg, "bi-calendar-x");
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        periods.forEach((p) => {
+          const row = createEl("div", "sc-list-item");
+          const left = createEl("div");
+          left.append(
+            createEl("div", "fw-semibold", `${p.subjectCode} — ${p.subject}`),
+            createEl("div", "sc-label-muted", `${p.time} • ${p.className} • ${p.room}`)
+          );
+
+          const right = createEl("div", "d-flex flex-wrap align-items-center gap-2");
+          right.appendChild(createSessionBadge(p.status));
+
+          if (p.sessionId) {
+            const action = createEl("a", "btn btn-sm btn-outline-primary sc-touch-target d-inline-flex align-items-center", "Take Attendance");
+            action.href = `take-attendance.html?session=${encodeURIComponent(p.sessionId)}`;
+            right.appendChild(action);
+          }
+
+          row.append(left, right);
+          frag.appendChild(row);
+        });
+        listHost.replaceChildren(frag);
+      };
+
+      const pillFrag = document.createDocumentFragment();
+      days.forEach((day) => {
+        const btn = createEl("button", "btn btn-outline-secondary sc-touch-target", day);
+        btn.type = "button";
+        btn.dataset.day = day;
+        btn.addEventListener("click", () => {
+          selectedDay = day;
+          renderDay();
+        });
+        pillFrag.appendChild(btn);
+      });
+      pillsHost.replaceChildren(pillFrag);
+      renderDay();
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Timetable" });
+      renderErrorState(listHost, err.message, load);
+    }
   };
 
-  days.forEach((day) => {
-    const btn = createEl("button", "btn btn-outline-secondary sc-touch-target", day);
-    btn.type = "button";
-    btn.dataset.day = day;
-    btn.addEventListener("click", () => {
-      selectedDay = day;
-      renderDay();
-    });
-    pillsHost.appendChild(btn);
-  });
-
-  renderDay();
+  await load();
 }
 
 /* ==========================================================================
    Take Attendance (QR Scanner + Manual + Not Conducted + Permitted Correction)
    ========================================================================== */
 
-function initTakeAttendance() {
+async function initTakeAttendance() {
   const params = new URLSearchParams(window.location.search);
   const requestedSessionId = params.get("session");
   const requestedMode = params.get("mode");
@@ -292,7 +349,6 @@ function initTakeAttendance() {
   const markRemainingAbsentBtn = document.getElementById("markRemainingAbsentBtn");
   const submitAttendanceBtn = document.getElementById("submitAttendanceBtn");
 
-  // QR scanner elements
   const cameraStatusAlert = document.getElementById("cameraStatusAlert");
   const qrVideo = document.getElementById("qrVideo");
   const qrReticle = document.getElementById("qrReticle");
@@ -306,7 +362,6 @@ function initTakeAttendance() {
   const qrSampleTokenSelect = document.getElementById("qrSampleTokenSelect");
   const qrTokenInput = document.getElementById("qrTokenInput");
 
-  // Manual, Not Conducted, Correction elements
   const manualRosterHost = document.getElementById("manualRosterTable");
   const notConductedForm = document.getElementById("notConductedForm");
   const notConductedReason = document.getElementById("notConductedReason");
@@ -318,29 +373,46 @@ function initTakeAttendance() {
   const correctionSubmitBtn = document.getElementById("correctionSubmitBtn");
   const correctionHistoryList = document.getElementById("correctionHistoryList");
 
-  const sessions = MOCK_TEACHER_DATA.assignedSessions.map((s) => ({ ...s }));
+  let sessionsData;
+  try {
+    renderLoadingState(manualRosterHost, 4);
+    sessionsData = await getTeacherSessionsData();
+  } catch (err) {
+    handleApiError(err, { title: "Unable to Load Sessions" });
+    renderErrorState(manualRosterHost, err.message, () => window.location.reload());
+    return;
+  }
+
+  const teacherProfile = sessionsData.profile || {};
+  const sessions = (sessionsData.assignedSessions || []).map((s) => ({ ...s }));
+  const rostersMap = sessionsData.rosters || {};
   const sessionRosters = new Map();
-  sessions.forEach((s) => sessionRosters.set(s.id, getSessionRosterCopy(s)));
+  sessions.forEach((s) => sessionRosters.set(s.id, getSessionRosterCopy(rostersMap, s)));
+
+  if (!sessions.length) {
+    renderEmptyState(manualRosterHost, "No assigned sessions available for attendance.", "bi-calendar-x");
+    return;
+  }
 
   let currentSessionId = sessions.some((s) => s.id === requestedSessionId)
     ? requestedSessionId
-    : sessions[0]?.id;
+    : sessions[0].id;
   let manualTable = null;
   let activeStream = null;
   let scanFrameId = null;
   let lastScanCooldown = { token: "", at: 0 };
-  const corrections = [...MOCK_TEACHER_DATA.correctionLog];
+  const corrections = [...(sessionsData.corrections || [])];
 
   if (sessionSelect) {
-    sessions.forEach((s) => {
+    const opts = sessions.map((s) => {
       const opt = createEl("option", "", `${s.period} • ${s.subjectCode} (${s.classId})`);
       opt.value = s.id;
-      sessionSelect.appendChild(opt);
+      return opt;
     });
+    sessionSelect.replaceChildren(...opts);
     sessionSelect.value = currentSessionId;
   }
 
-  // Switch initial tab if `?mode=manual`
   if (requestedMode === "manual") {
     const manualTabEl = document.getElementById("tab-manual");
     if (manualTabEl && window.bootstrap?.Tab) {
@@ -402,8 +474,7 @@ function initTakeAttendance() {
 
     const frag = document.createDocumentFragment();
     pills.forEach((p) => {
-      const pill = createEl("span", `sc-count-pill ${p.badgeClass}`.trim(), `${p.label}: ${p.value}`);
-      frag.appendChild(pill);
+      frag.appendChild(createEl("span", `sc-count-pill ${p.badgeClass}`.trim(), `${p.label}: ${p.value}`));
     });
     liveDraftCounts.replaceChildren(frag);
 
@@ -450,23 +521,27 @@ function initTakeAttendance() {
   const populateTokenAndCorrectionSelectors = () => {
     const roster = getCurrentRoster();
     if (qrSampleTokenSelect) {
-      qrSampleTokenSelect.replaceChildren(createEl("option", "", "Choose a student token..."));
-      qrSampleTokenSelect.firstChild.value = "";
+      const opts = [createEl("option", "", "Choose a student token...")];
+      opts[0].value = "";
       roster.forEach((student) => {
-        const opt = createEl("option", "", `${student.rollNumber} — ${student.qrToken}`);
-        opt.value = student.qrToken;
-        qrSampleTokenSelect.appendChild(opt);
+        if (student.qrToken) {
+          const opt = createEl("option", "", `${student.rollNumber} — ${student.qrToken}`);
+          opt.value = student.qrToken;
+          opts.push(opt);
+        }
       });
+      qrSampleTokenSelect.replaceChildren(...opts);
     }
 
     if (correctionStudentSelect) {
-      correctionStudentSelect.replaceChildren(createEl("option", "", "Select a student..."));
-      correctionStudentSelect.firstChild.value = "";
+      const opts = [createEl("option", "", "Select a student...")];
+      opts[0].value = "";
       roster.forEach((student) => {
         const opt = createEl("option", "", `${student.rollNumber} — ${student.name} (Current: ${student.status})`);
         opt.value = student.id;
-        correctionStudentSelect.appendChild(opt);
+        opts.push(opt);
       });
+      correctionStudentSelect.replaceChildren(...opts);
     }
   };
 
@@ -577,20 +652,28 @@ function initTakeAttendance() {
     const token = String(rawToken || "").trim();
     if (!token) return;
 
-    if (!MOCK_CONFIG.enabled) {
-      try {
-        const result = await apiRequest(`/teacher/sessions/${encodeURIComponent(session.id)}/scan`, {
-          method: "POST",
-          body: JSON.stringify({ token })
-        });
-        if (result?.duplicate) {
-          showScanFeedback(`Duplicate Scan: ${result.studentName} (${result.rollNumber}) is already marked Present.`, "warning");
-          return;
-        }
-      } catch (err) {
-        showScanFeedback(err.message || "Unable to verify QR scan.", "danger");
+    let apiResult = null;
+    try {
+      apiResult = await submitTeacherQrScan(session.id, token);
+    } catch (err) {
+      handleApiError(err, { title: "QR Verification Failed" });
+      showScanFeedback(err.message || "Unable to verify QR scan.", "danger");
+      return;
+    }
+
+    if (!apiResult?.devPreview) {
+      if (apiResult?.duplicate) {
+        showScanFeedback(`Duplicate Scan: ${apiResult.rollNumber} — ${apiResult.studentName} is already marked Present.`, "warning");
+        showToast({ title: "Duplicate Scan Ignored", message: `${apiResult.rollNumber} is already marked Present.`, type: "warning" });
         return;
       }
+      const match = roster.find((s) => s.id === apiResult?.studentId);
+      if (match) match.status = "present";
+      renderLiveCounts();
+      renderManualRoster();
+      populateTokenAndCorrectionSelectors();
+      showScanFeedback(`Matched ${apiResult.rollNumber} — ${apiResult.studentName}. Marked Present.`, "success");
+      return;
     }
 
     const match = roster.find((s) => s.qrToken.toUpperCase() === token.toUpperCase());
@@ -774,27 +857,23 @@ function initTakeAttendance() {
 
     setFormPending(submitAttendanceBtn, true, "Submitting...");
     try {
-      if (!MOCK_CONFIG.enabled) {
-        await apiRequest(`/teacher/sessions/${encodeURIComponent(session.id)}/attendance`, {
-          method: "POST",
-          body: JSON.stringify({
-            records: roster.map((r) => ({ studentId: r.id, status: r.status }))
-          })
-        });
-      }
-      session.sessionState = "submitted";
-      session.submittedAt = MOCK_CONFIG.enabled ? "Preview confirmed (Dev Mode)" : "Confirmed by server";
+      const res = await submitTeacherAttendance(
+        session.id,
+        roster.map((r) => ({ studentId: r.id, status: r.status }))
+      );
+      session.sessionState = res?.sessionState || "submitted";
+      session.submittedAt = res?.submittedAt || "Confirmed by server";
       renderSessionHeader();
       renderLiveCounts();
       showToast({
         title: "Attendance Submitted",
-        message: MOCK_CONFIG.enabled
+        message: res?.devPreview
           ? "Preview confirmed in development mode (connect backend API to persist)."
           : "Attendance records saved and confirmed by server.",
         type: "success"
       });
     } catch (err) {
-      showToast({ title: "Submission Failed", message: err.message, type: "danger" });
+      handleApiError(err, { title: "Submission Failed" });
     } finally {
       setFormPending(submitAttendanceBtn, false);
     }
@@ -816,27 +895,26 @@ function initTakeAttendance() {
 
     setFormPending(notConductedSubmitBtn, true, "Saving...");
     try {
-      if (!MOCK_CONFIG.enabled) {
-        await apiRequest(`/teacher/sessions/${encodeURIComponent(session.id)}/not-conducted`, {
-          method: "POST",
-          body: JSON.stringify({ reason })
-        });
-      }
-      session.sessionState = "not-conducted";
-      session.notConductedReason = reason;
+      const res = await markSessionNotConducted(session.id, reason);
+      session.sessionState = res?.sessionState || "not-conducted";
+      session.notConductedReason = res?.notConductedReason || reason;
       stopCamera(true);
       renderSessionHeader();
       renderLiveCounts();
       renderManualRoster();
       showToast({
         title: "Session Marked Not Conducted",
-        message: MOCK_CONFIG.enabled
+        message: res?.devPreview
           ? "Preview updated in development mode. Cancelled session excluded from absences."
           : "Session marked Not Conducted.",
         type: "warning"
       });
     } catch (err) {
-      showToast({ title: "Action Failed", message: err.message, type: "danger" });
+      handleApiError(err, {
+        form: notConductedForm,
+        fieldMap: { reason: "notConductedReason" },
+        title: "Action Failed"
+      });
     } finally {
       setFormPending(notConductedSubmitBtn, false);
     }
@@ -866,23 +944,24 @@ function initTakeAttendance() {
 
     setFormPending(correctionSubmitBtn, true, "Applying...");
     try {
-      if (!MOCK_CONFIG.enabled) {
-        await apiRequest(`/teacher/sessions/${encodeURIComponent(session.id)}/corrections`, {
-          method: "POST",
-          body: JSON.stringify({ studentId: student.id, status: nextStatus, reason })
-        });
-      }
-      student.status = nextStatus;
-      corrections.unshift({
-        timestamp: MOCK_CONFIG.enabled ? "Just now (Dev Preview)" : new Date().toLocaleString(),
-        sessionId: session.id,
-        studentRoll: student.rollNumber,
-        studentName: student.name,
-        oldStatus: oldLabel,
-        newStatus: newLabel,
-        editor: MOCK_TEACHER_DATA.profile.name,
+      const res = await submitAttendanceCorrection(session.id, {
+        studentId: student.id,
+        status: nextStatus,
         reason
       });
+      student.status = nextStatus;
+      corrections.unshift(
+        res?.correction || {
+          timestamp: res?.devPreview ? "Just now (Dev Preview)" : new Date().toLocaleString(),
+          sessionId: session.id,
+          studentRoll: student.rollNumber,
+          studentName: student.name,
+          oldStatus: oldLabel,
+          newStatus: newLabel,
+          editor: teacherProfile.name || "Teacher",
+          reason
+        }
+      );
       correctionForm.reset();
       clearFieldErrors(correctionForm);
       renderLiveCounts();
@@ -895,7 +974,11 @@ function initTakeAttendance() {
         type: "success"
       });
     } catch (err) {
-      showToast({ title: "Correction Failed", message: err.message, type: "danger" });
+      handleApiError(err, {
+        form: correctionForm,
+        fieldMap: { studentId: "correctionStudentSelect", status: "correctionNewStatus", reason: "correctionReason" },
+        title: "Correction Failed"
+      });
     } finally {
       setFormPending(correctionSubmitBtn, false);
     }
@@ -922,74 +1005,78 @@ function initTakeAttendance() {
    Teacher Students / Class Roster
    ========================================================================== */
 
-function initStudents() {
+async function initStudents() {
   const classSelect = document.getElementById("rosterClassSelect");
   const heading = document.getElementById("rosterClassHeading");
   const tableHost = document.getElementById("teacherRosterTable");
   if (!classSelect || !tableHost) return;
 
-  MOCK_TEACHER_DATA.classes.forEach((cls) => {
-    const opt = createEl("option", "", cls.label);
-    opt.value = cls.value;
-    classSelect.appendChild(opt);
-  });
+  const load = async () => {
+    renderLoadingState(tableHost, 4);
+    try {
+      const data = await getTeacherClassRosters();
+      const classes = data.classes || [];
+      const rosters = data.rosters || {};
 
-  let table = null;
-
-  const renderRoster = (classId) => {
-    const cls = MOCK_TEACHER_DATA.classes.find((c) => c.value === classId);
-    if (heading && cls) heading.textContent = `Student List — ${cls.label}`;
-    const rows = MOCK_TEACHER_DATA.rosters[classId] || [];
-
-    if (!table) {
-      table = createDataTable({
-        container: tableHost,
-        columns: [
-          { key: "rollNumber", label: "Roll No" },
-          { key: "id", label: "Student ID" },
-          { key: "name", label: "Full Name" },
-          { key: "batch", label: "Batch" },
-          {
-            key: "overallPercentage",
-            label: "Attendance %",
-            render: (row) => `${row.overallPercentage}%`
-          },
-          {
-            key: "status",
-            label: "Latest Status",
-            render: (row) => createStatusBadge(row.status)
-          }
-        ],
-        rows,
-        pageSize: 8,
-        searchPlaceholder: "Search by name, roll number, or ID...",
-        emptyMessage: "No students found in the selected class."
+      const opts = classes.map((cls) => {
+        const opt = createEl("option", "", cls.label);
+        opt.value = cls.value;
+        return opt;
       });
-    } else {
-      table.updateRows(rows);
+      classSelect.replaceChildren(...opts);
+
+      let table = null;
+
+      const renderRoster = (classId) => {
+        const cls = classes.find((c) => c.value === classId);
+        if (heading && cls) heading.textContent = `Student List — ${cls.label}`;
+        const rows = rosters[classId] || [];
+
+        if (!table) {
+          table = createDataTable({
+            container: tableHost,
+            columns: [
+              { key: "rollNumber", label: "Roll No" },
+              { key: "id", label: "Student ID" },
+              { key: "name", label: "Full Name" },
+              { key: "batch", label: "Batch" },
+              {
+                key: "overallPercentage",
+                label: "Attendance %",
+                render: (row) => `${row.overallPercentage}%`
+              },
+              {
+                key: "status",
+                label: "Latest Status",
+                render: (row) => createStatusBadge(row.status)
+              }
+            ],
+            rows,
+            pageSize: 8,
+            searchPlaceholder: "Search by name, roll number, or ID...",
+            emptyMessage: "No students found in the selected class."
+          });
+        } else {
+          table.updateRows(rows);
+        }
+      };
+
+      classSelect.addEventListener("change", (e) => renderRoster(e.target.value));
+      renderRoster(classes[0]?.value);
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Class Roster" });
+      renderErrorState(tableHost, err.message, load);
     }
   };
 
-  classSelect.addEventListener("change", (e) => renderRoster(e.target.value));
-  renderRoster(MOCK_TEACHER_DATA.classes[0]?.value);
+  await load();
 }
 
 /* ==========================================================================
    Teacher Reports
    ========================================================================== */
 
-function filterTeacherReports(rows, filters) {
-  return rows.filter((r) => {
-    if (filters.dateFrom && r.date < filters.dateFrom) return false;
-    if (filters.dateTo && r.date > filters.dateTo) return false;
-    if (filters.month && r.month !== filters.month) return false;
-    if (filters.semester && r.semester !== filters.semester) return false;
-    if (filters.subject && r.subjectCode !== filters.subject) return false;
-    return true;
-  });
-}
-
-function initReports() {
+async function initReports() {
   const statsHost = document.getElementById("teacherReportStatsRow");
   const filterHost = document.getElementById("teacherReportFilters");
   const tableHost = document.getElementById("teacherReportTable");
@@ -997,7 +1084,9 @@ function initReports() {
   const downloadBtn = document.getElementById("teacherDownloadReportBtn");
   if (!filterHost || !tableHost) return;
 
-  let currentRows = [...MOCK_TEACHER_DATA.reportRecords];
+  let table = null;
+  let activeFilters = {};
+  let currentRows = [];
 
   const renderSummaryCards = (rows) => {
     if (!statsHost) return;
@@ -1022,81 +1111,82 @@ function initReports() {
     statsHost.replaceChildren(frag);
   };
 
-  const table = createDataTable({
-    container: tableHost,
-    columns: [
-      { key: "date", label: "Date" },
-      { key: "subjectCode", label: "Code" },
-      { key: "subject", label: "Subject" },
-      { key: "classId", label: "Batch" },
-      { key: "total", label: "Total" },
-      { key: "present", label: "Present" },
-      { key: "absent", label: "Absent" },
-      {
-        key: "sessionState",
-        label: "Session State",
-        render: (row) => row.sessionState === "Not Conducted"
-          ? createStatusBadge("not-conducted")
-          : createStatusBadge("present")
-      },
-      {
-        key: "percentage",
-        label: "Attendance %",
-        render: (row) => (typeof row.percentage === "number" ? `${row.percentage}%` : "Excluded")
-      }
-    ],
-    rows: currentRows,
-    pageSize: 8,
-    searchPlaceholder: "Search subject or batch...",
-    emptyMessage: "No session reports match the selected filters."
-  });
-
-  renderSummaryCards(currentRows);
-
-  createFilterBar({
-    container: filterHost,
-    semesters: MOCK_TEACHER_DATA.semesters,
-    subjects: MOCK_TEACHER_DATA.subjects,
-    onChange: (values) => {
-      currentRows = filterTeacherReports(MOCK_TEACHER_DATA.reportRecords, values);
-      table.updateRows(currentRows);
+  const load = async (filters = {}) => {
+    activeFilters = filters;
+    if (!table) renderLoadingState(tableHost, 4);
+    try {
+      const data = await getTeacherReports(filters);
+      currentRows = data.records || [];
       renderSummaryCards(currentRows);
+
+      if (!table) {
+        table = createDataTable({
+          container: tableHost,
+          columns: [
+            { key: "date", label: "Date" },
+            { key: "subjectCode", label: "Code" },
+            { key: "subject", label: "Subject" },
+            { key: "classId", label: "Batch" },
+            { key: "total", label: "Total" },
+            { key: "present", label: "Present" },
+            { key: "absent", label: "Absent" },
+            {
+              key: "sessionState",
+              label: "Session State",
+              render: (row) => row.sessionState === "Not Conducted"
+                ? createStatusBadge("not-conducted")
+                : createStatusBadge("present")
+            },
+            {
+              key: "percentage",
+              label: "Attendance %",
+              render: (row) => (typeof row.percentage === "number" ? `${row.percentage}%` : "Excluded")
+            }
+          ],
+          rows: currentRows,
+          pageSize: 8,
+          searchPlaceholder: "Search subject or batch...",
+          emptyMessage: "No session reports match the selected filters."
+        });
+
+        createFilterBar({
+          container: filterHost,
+          semesters: data.semesters || [],
+          subjects: data.subjects || [],
+          onChange: (values) => load(values)
+        });
+      } else {
+        table.updateRows(currentRows);
+      }
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Reports" });
+      renderErrorState(tableHost, err.message, () => load(filters));
+      table = null;
     }
-  });
+  };
 
   printBtn?.addEventListener("click", () => window.print());
 
-  downloadBtn?.addEventListener("click", () => {
-    const header = ["Date", "Code", "Subject", "Batch", "Total", "Present", "Absent", "Session State", "Percentage"];
-    const lines = currentRows.map((r) => [
-      r.date,
-      r.subjectCode,
-      `"${r.subject}"`,
-      r.classId,
-      r.total,
-      r.present,
-      r.absent,
-      r.sessionState,
-      typeof r.percentage === "number" ? `${r.percentage}%` : "Excluded"
-    ].join(","));
-    const csv = [header.join(","), ...lines].join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "teacher-class-attendance-report.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast({ message: "Class attendance CSV downloaded.", type: "success" });
+  downloadBtn?.addEventListener("click", async () => {
+    setFormPending(downloadBtn, true, "Exporting...");
+    try {
+      await exportTeacherReport(activeFilters, currentRows);
+      showToast({ message: "Class attendance CSV downloaded.", type: "success" });
+    } catch (err) {
+      handleApiError(err, { title: "Export Failed" });
+    } finally {
+      setFormPending(downloadBtn, false);
+    }
   });
+
+  await load();
 }
 
 /* ==========================================================================
    Teacher Profile
    ========================================================================== */
 
-function initProfile() {
-  const { profile } = MOCK_TEACHER_DATA;
+async function initProfile() {
   const form = document.getElementById("teacherProfileForm");
   if (!form) return;
 
@@ -1105,13 +1195,18 @@ function initProfile() {
     if (el) el.value = val || "";
   };
 
-  setVal("teacherProfileId", profile.id);
-  setVal("teacherEmployeeCode", profile.employeeCode);
-  setVal("teacherProfileName", profile.name);
-  setVal("teacherProfileDepartment", `${profile.department} • ${profile.designation}`);
-  setVal("teacherAssignedSubjects", profile.assignedSubjects);
-  setVal("teacherProfileEmail", profile.email);
-  setVal("teacherProfilePhone", profile.phone);
+  try {
+    const { profile = {} } = await getTeacherProfile();
+    setVal("teacherProfileId", profile.id);
+    setVal("teacherEmployeeCode", profile.employeeCode);
+    setVal("teacherProfileName", profile.name);
+    setVal("teacherProfileDepartment", `${profile.department || ""} • ${profile.designation || ""}`);
+    setVal("teacherAssignedSubjects", profile.assignedSubjects);
+    setVal("teacherProfileEmail", profile.email);
+    setVal("teacherProfilePhone", profile.phone);
+  } catch (err) {
+    handleApiError(err, { title: "Unable to Load Profile" });
+  }
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -1121,24 +1216,23 @@ function initProfile() {
     setFormPending(submitBtn, true, "Updating...");
 
     try {
-      if (!MOCK_CONFIG.enabled) {
-        await apiRequest("/teacher/profile", {
-          method: "PUT",
-          body: JSON.stringify({
-            email: document.getElementById("teacherProfileEmail").value.trim(),
-            phone: document.getElementById("teacherProfilePhone").value.trim()
-          })
-        });
-      }
+      const res = await updateTeacherProfile({
+        email: document.getElementById("teacherProfileEmail").value.trim(),
+        phone: document.getElementById("teacherProfilePhone").value.trim()
+      });
       showToast({
         title: "Profile Updated",
-        message: MOCK_CONFIG.enabled
+        message: res?.devPreview
           ? "Preview updated in development mode (connect backend to persist)."
           : "Your contact details have been saved.",
         type: "success"
       });
     } catch (err) {
-      showToast({ title: "Update Failed", message: err.message, type: "danger" });
+      handleApiError(err, {
+        form,
+        fieldMap: { email: "teacherProfileEmail", phone: "teacherProfilePhone" },
+        title: "Update Failed"
+      });
     } finally {
       setFormPending(submitBtn, false);
     }

@@ -1,10 +1,11 @@
 /**
  * Shared Shell Component
  * Renders consistent institutional header, role-based sidebar navigation,
- * mobile bottom navigation, and page footer using safe DOM APIs.
+ * mobile bottom navigation, notifications trigger, logout control, and footer.
  */
 
-import { MOCK_CONFIG } from "../mock-data.js";
+import { APP_CONFIG } from "../config.js";
+import { showToast } from "./feedback.js";
 
 const ROLE_CONFIG = {
   student: {
@@ -57,7 +58,7 @@ function createEl(tag, className, textContent = null) {
   return el;
 }
 
-function buildHeader(roleMeta, user) {
+function buildHeader(roleMeta, user, { onLogout, onNotifications } = {}) {
   const header = createEl("header", "sc-header");
   const inner = createEl("div", "sc-header-inner");
 
@@ -69,7 +70,7 @@ function buildHeader(roleMeta, user) {
   mark.appendChild(createEl("i", "bi bi-mortarboard-fill"));
 
   const textWrap = createEl("span", "sc-brand-text");
-  textWrap.textContent = MOCK_CONFIG.institutionName;
+  textWrap.textContent = APP_CONFIG.institutionName;
   const sub = createEl("span", "sc-brand-subtitle", roleMeta.label);
   textWrap.appendChild(sub);
 
@@ -80,25 +81,46 @@ function buildHeader(roleMeta, user) {
   const notifBtn = createEl("button", "sc-icon-btn");
   notifBtn.type = "button";
   notifBtn.setAttribute("aria-label", "Notifications");
+  notifBtn.title = "Notifications";
   notifBtn.appendChild(createEl("i", "bi bi-bell"));
   if (user && user.unreadNotifications > 0) {
     notifBtn.appendChild(createEl("span", "sc-notif-dot"));
   }
+  notifBtn.addEventListener("click", () => {
+    if (typeof onNotifications === "function") {
+      onNotifications();
+    } else {
+      const count = user?.unreadNotifications || 0;
+      showToast({
+        title: "Notifications",
+        message: count > 0 ? `You have ${count} unread notification(s).` : "No unread notifications.",
+        type: "info"
+      });
+    }
+  });
 
   const profileLink = createEl("a", "sc-icon-btn");
   profileLink.href = roleMeta.nav.some((n) => n.id === "profile")
     ? "profile.html"
     : "settings.html";
   profileLink.setAttribute("aria-label", user ? `Profile: ${user.name}` : "Profile");
+  profileLink.title = user ? user.name : "Profile";
   profileLink.appendChild(createEl("i", "bi bi-person-circle"));
 
-  const switchLink = createEl("a", "sc-icon-btn");
-  switchLink.href = "../index.html";
-  switchLink.setAttribute("aria-label", "Switch Portal");
-  switchLink.title = "Switch Portal";
-  switchLink.appendChild(createEl("i", "bi bi-box-arrow-left"));
+  const logoutBtn = createEl("button", "sc-icon-btn");
+  logoutBtn.type = "button";
+  logoutBtn.setAttribute("aria-label", "Sign Out");
+  logoutBtn.title = "Sign Out";
+  logoutBtn.appendChild(createEl("i", "bi bi-box-arrow-right"));
+  logoutBtn.addEventListener("click", () => {
+    if (typeof onLogout === "function") {
+      onLogout();
+    } else {
+      window.location.href = "login.html";
+    }
+  });
 
-  actions.append(notifBtn, profileLink, switchLink);
+  actions.append(notifBtn, profileLink, logoutBtn);
   inner.append(brand, actions);
   header.appendChild(inner);
   return header;
@@ -131,7 +153,7 @@ function buildSidebar(roleMeta, activePage) {
   const metaNote = createEl(
     "div",
     "sc-label-muted px-2 pt-3 border-top",
-    `Timezone: ${MOCK_CONFIG.timezone}`
+    `Timezone: ${APP_CONFIG.timezone}`
   );
 
   aside.append(nav, metaNote);
@@ -173,24 +195,24 @@ function buildFooter() {
   const left = createEl(
     "span",
     null,
-    `${MOCK_CONFIG.institutionName} Attendance Management System`
+    `${APP_CONFIG.institutionName} Attendance Management System`
   );
-  const right = createEl("span", null, `Timezone: ${MOCK_CONFIG.timezone}`);
+  const right = createEl("span", null, `Timezone: ${APP_CONFIG.timezone}`);
   footer.append(left, right);
   return footer;
 }
 
 /**
- * Wraps the existing `<main id="sc-page-content">` inside the shared portal shell.
+ * Wraps `<main id="sc-page-content">` inside the shared portal shell.
  */
-export function mountAppShell({ role, activePage, user }) {
+export function mountAppShell({ role, activePage, user, onLogout, onNotifications }) {
   const roleMeta = ROLE_CONFIG[role];
   const mainEl = document.getElementById("sc-page-content");
   if (!roleMeta || !mainEl) return;
 
   mainEl.classList.add("sc-main");
 
-  if (MOCK_CONFIG.enabled) {
+  if (APP_CONFIG.useMockData) {
     const banner = createEl(
       "div",
       "sc-dev-banner",
@@ -206,7 +228,7 @@ export function mountAppShell({ role, activePage, user }) {
 
   bodyWrapper.append(buildSidebar(roleMeta, activePage), mainEl);
   shell.append(
-    buildHeader(roleMeta, user),
+    buildHeader(roleMeta, user, { onLogout, onNotifications }),
     bodyWrapper,
     buildBottomNav(roleMeta, activePage)
   );
