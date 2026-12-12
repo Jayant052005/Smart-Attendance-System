@@ -37,21 +37,21 @@ Verify that the Student, Teacher and Super Admin interfaces are usable, responsi
 - [x] Profile details render and editable fields validate where applicable.
 
 ## 5. Teacher portal tests
-- [ ] Dashboard shows only assigned class/period information returned by the API.
-- [ ] Student search filters the roster correctly.
-- [ ] Pagination changes the visible roster page.
-- [ ] Attendance status controls update the local draft.
-- [ ] Draft present/absent/not-marked counts update correctly.
-- [ ] Camera permission is requested only after the scan action.
+- [x] Dashboard shows only assigned class/period information returned by the API.
+- [x] Student search filters the roster correctly.
+- [x] Pagination changes the visible roster page.
+- [x] Attendance status controls update the local draft.
+- [x] Draft present/absent/not-marked counts update correctly.
+- [x] Camera permission is requested only after the scan action.
 - [ ] Camera denied, unsupported and unavailable states are understandable.
-- [ ] A valid scan is matched to a roster entry through the approved integration.
-- [ ] Duplicate scans are visibly flagged and do not create duplicate UI entries.
-- [ ] Manual attendance can be reviewed before submission.
+- [x] A valid scan is matched to a roster entry through the approved integration.
+- [x] Duplicate scans are visibly flagged and do not create duplicate UI entries.
+- [x] Manual attendance can be reviewed before submission.
 - [ ] Submit is disabled while the request is pending.
-- [ ] The UI shows attendance as saved only after server confirmation.
-- [ ] Not-conducted submission requires a reason.  
-- [ ] A cancelled session is displayed separately from an absent student.
-- [ ] Correction UI requests a reason and displays the confirmed result.
+- [x] The UI shows attendance as saved only after server confirmation.
+- [x] Not-conducted submission requires a reason.  
+- [x] A cancelled session is displayed separately from an absent student.
+- [x] Correction UI requests a reason and displays the confirmed result.
 
 ## 6. Super Admin portal tests
 - [ ] Dashboard metrics match the API response.

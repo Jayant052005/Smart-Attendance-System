@@ -213,7 +213,7 @@ export const MOCK_TEACHER_DATA = {
   classes: [
     { value: "CS-A", label: "B.Tech CS • Sem 4 • Batch CS-A" },
     { value: "CS-B", label: "B.Tech CS • Sem 4 • Batch CS-B" },
-    { value: "CS6-A", label: "B.Tech CS • Sem 6 • Batch CS-A" }
+    { value: "CS6-A", label: "B.Tech CS • Sem 6 • Batch CS6-A" }
   ],
   assignedSessions: [
     {
@@ -252,7 +252,7 @@ export const MOCK_TEACHER_DATA = {
       period: "Period 3",
       time: "11:15 AM - 12:10 PM",
       classId: "CS6-A",
-      className: "B.Tech CS • Sem 6 • Batch CS-A",
+      className: "B.Tech CS • Sem 6 • Batch CS6-A",
       semester: "sem-6",
       subjectCode: "CS602",
       subject: "Compiler Design",
@@ -281,12 +281,12 @@ export const MOCK_TEACHER_DATA = {
     Monday: [
       { sessionId: "SES-20261211-P1", time: "09:00 AM - 09:55 AM", subjectCode: "CS401", subject: "Data Structures & Algorithms", className: "Sem 4 • Batch CS-A", room: "Room 302", status: "submitted" },
       { sessionId: "SES-20261211-P2", time: "10:05 AM - 11:00 AM", subjectCode: "CS401", subject: "Data Structures & Algorithms", className: "Sem 4 • Batch CS-B", room: "Room 304", status: "in-progress" },
-      { sessionId: "SES-20261211-P3", time: "11:15 AM - 12:10 PM", subjectCode: "CS602", subject: "Compiler Design", className: "Sem 6 • Batch CS-A", room: "Room 401", status: "not-conducted" },
+      { sessionId: "SES-20261211-P3", time: "11:15 AM - 12:10 PM", subjectCode: "CS602", subject: "Compiler Design", className: "Sem 6 • Batch CS6-A", room: "Room 401", status: "not-conducted" },
       { sessionId: "SES-20261211-P4", time: "01:30 PM - 02:25 PM", subjectCode: "CS401L", subject: "DSA Lab", className: "Sem 4 • Batch CS-A", room: "Lab 1", status: "pending" }
     ],
     Tuesday: [
       { sessionId: "SES-20261211-P2", time: "09:00 AM - 09:55 AM", subjectCode: "CS401", subject: "Data Structures & Algorithms", className: "Sem 4 • Batch CS-B", room: "Room 304", status: "scheduled" },
-      { sessionId: "SES-20261211-P3", time: "11:15 AM - 12:10 PM", subjectCode: "CS602", subject: "Compiler Design", className: "Sem 6 • Batch CS-A", room: "Room 401", status: "scheduled" }
+      { sessionId: "SES-20261211-P3", time: "11:15 AM - 12:10 PM", subjectCode: "CS602", subject: "Compiler Design", className: "Sem 6 • Batch CS6-A", room: "Room 401", status: "scheduled" }
     ],
     Wednesday: [
       { sessionId: "SES-20261211-P1", time: "09:00 AM - 09:55 AM", subjectCode: "CS401", subject: "Data Structures & Algorithms", className: "Sem 4 • Batch CS-A", room: "Room 302", status: "scheduled" },
@@ -294,7 +294,7 @@ export const MOCK_TEACHER_DATA = {
     ],
     Thursday: [
       { sessionId: "SES-20261211-P2", time: "10:05 AM - 11:00 AM", subjectCode: "CS401", subject: "Data Structures & Algorithms", className: "Sem 4 • Batch CS-B", room: "Room 304", status: "scheduled" },
-      { sessionId: "SES-20261211-P3", time: "11:15 AM - 12:10 PM", subjectCode: "CS602", subject: "Compiler Design", className: "Sem 6 • Batch CS-A", room: "Room 401", status: "scheduled" }
+      { sessionId: "SES-20261211-P3", time: "11:15 AM - 12:10 PM", subjectCode: "CS602", subject: "Compiler Design", className: "Sem 6 • Batch CS6-A", room: "Room 401", status: "scheduled" }
     ],
     Friday: [
       { sessionId: "SES-20261211-P1", time: "09:00 AM - 09:55 AM", subjectCode: "CS401", subject: "Data Structures & Algorithms", className: "Sem 4 • Batch CS-A", room: "Room 302", status: "scheduled" },

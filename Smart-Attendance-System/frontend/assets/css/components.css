@@ -541,7 +541,7 @@
 /* Toast Container */
 .sc-toast-container {
   position: fixed;
-  top: calc(var(--sc-header-height) + var(--sc-space-3));
+  bottom: var(--sc-space-4);
   right: var(--sc-space-4);
   z-index: 1080;
   display: flex;
@@ -549,6 +549,11 @@
   gap: var(--sc-space-2);
   max-width: 360px;
   width: calc(100% - 2rem);
+  pointer-events: none;
+}
+
+.sc-toast-container > * {
+  pointer-events: auto;
 }
 
 /* ==========================================================================
@@ -724,6 +729,11 @@
 .sc-status-btn:hover {
   border-color: var(--sc-primary);
   color: var(--sc-text-primary);
+}
+
+.sc-status-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .sc-status-btn[data-active="true"][data-status="present"] {

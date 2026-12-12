@@ -14,9 +14,17 @@
   }
 
   /* Prevent fixed bottom nav from covering footer or page content */
+  html {
+    scroll-padding-bottom: calc(var(--sc-bottom-nav-height) + var(--sc-space-4));
+  }
+
   .sc-main {
     padding: var(--sc-space-4);
     padding-bottom: calc(var(--sc-bottom-nav-height) + var(--sc-space-6));
+  }
+
+  .sc-toast-container {
+    bottom: calc(var(--sc-bottom-nav-height) + var(--sc-space-3));
   }
 }
 

@@ -483,6 +483,27 @@ async function initTakeAttendance() {
     if (markRemainingAbsentBtn) markRemainingAbsentBtn.disabled = lockedByNotConducted || counts.notMarked === 0;
   };
 
+  const syncSessionActionLocks = () => {
+    const session = getCurrentSession();
+    const locked = session?.sessionState === "not-conducted";
+    const qrSubmitBtn = qrTokenForm?.querySelector('button[type="submit"]');
+
+    [
+      startCameraBtn,
+      qrSampleTokenSelect,
+      qrTokenInput,
+      qrSubmitBtn,
+      notConductedReason,
+      notConductedSubmitBtn,
+      correctionStudentSelect,
+      correctionNewStatus,
+      correctionReason,
+      correctionSubmitBtn
+    ].forEach((el) => {
+      if (el) el.disabled = locked;
+    });
+  };
+
   const renderSessionHeader = () => {
     const session = getCurrentSession();
     if (!session) return;
@@ -669,10 +690,15 @@ async function initTakeAttendance() {
       }
       const match = roster.find((s) => s.id === apiResult?.studentId);
       if (match) match.status = "present";
+      if (session.sessionState === "pending") {
+        session.sessionState = "in-progress";
+        renderSessionHeader();
+      }
       renderLiveCounts();
       renderManualRoster();
       populateTokenAndCorrectionSelectors();
       showScanFeedback(`Matched ${apiResult.rollNumber} — ${apiResult.studentName}. Marked Present.`, "success");
+      showToast({ title: "QR Match", message: `${apiResult.rollNumber} — ${apiResult.studentName} marked Present.`, type: "success" });
       return;
     }
 
@@ -834,6 +860,11 @@ async function initTakeAttendance() {
       }
     });
     if (updated > 0) {
+      const session = getCurrentSession();
+      if (session && session.sessionState === "pending") {
+        session.sessionState = "in-progress";
+        renderSessionHeader();
+      }
       renderLiveCounts();
       renderManualRoster();
       populateTokenAndCorrectionSelectors();
@@ -881,9 +912,10 @@ async function initTakeAttendance() {
 
   notConductedForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const session = getCurrentSession();
+    if (session?.sessionState === "not-conducted") return;
     if (!validateRequiredFields(notConductedForm)) return;
 
-    const session = getCurrentSession();
     const reason = notConductedReason.value.trim();
     const confirmed = await showConfirmModal({
       title: "Confirm Class Not Conducted",
@@ -900,6 +932,7 @@ async function initTakeAttendance() {
       session.notConductedReason = res?.notConductedReason || reason;
       stopCamera(true);
       renderSessionHeader();
+      syncSessionActionLocks();
       renderLiveCounts();
       renderManualRoster();
       showToast({
@@ -922,9 +955,10 @@ async function initTakeAttendance() {
 
   correctionForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const session = getCurrentSession();
+    if (session?.sessionState === "not-conducted") return;
     if (!validateRequiredFields(correctionForm)) return;
 
-    const session = getCurrentSession();
     const roster = getCurrentRoster();
     const student = roster.find((s) => s.id === correctionStudentSelect.value);
     const nextStatus = correctionNewStatus.value;
@@ -991,6 +1025,7 @@ async function initTakeAttendance() {
     clearFieldErrors(notConductedForm);
     clearFieldErrors(correctionForm);
     renderSessionHeader();
+    syncSessionActionLocks();
     renderLiveCounts();
     renderManualRoster();
     populateTokenAndCorrectionSelectors();

@@ -114,17 +114,31 @@ export function showConfirmModal({
     document.body.appendChild(modalEl);
 
     let settled = false;
+    let finalized = false;
     const bsModal = window.bootstrap ? new window.bootstrap.Modal(modalEl) : null;
+
+    const finalize = () => {
+      if (finalized) return;
+      finalized = true;
+      if (bsModal) bsModal.dispose();
+      modalEl.remove();
+      if (previousFocus && typeof previousFocus.focus === "function" && document.activeElement !== previousFocus) {
+        previousFocus.focus();
+      }
+    };
 
     const cleanup = (result) => {
       if (settled) return;
       settled = true;
-      if (bsModal) bsModal.hide();
-      modalEl.remove();
-      if (previousFocus && typeof previousFocus.focus === "function") {
-        previousFocus.focus();
-      }
       resolve(result);
+      if (bsModal && modalEl.classList.contains("show")) {
+        modalEl.inert = true;
+        modalEl.addEventListener("hidden.bs.modal", finalize, { once: true });
+        bsModal.hide();
+        setTimeout(finalize, 400);
+      } else {
+        finalize();
+      }
     };
 
     confirmBtn.addEventListener("click", () => cleanup(true));
