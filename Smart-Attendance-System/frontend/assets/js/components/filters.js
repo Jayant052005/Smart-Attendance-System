@@ -10,7 +10,8 @@
  *   showMonth?: boolean,
  *   semesters?: Array<{ value: string, label: string }>,
  *   subjects?: Array<{ value: string, label: string }>,
- *   onChange: (values: Record<string, string>) => void
+ *   onChange: (values: Record<string, string>) => void,
+ *   onReset?: () => void
  * }} config
  */
 export function createFilterBar({
@@ -19,7 +20,8 @@ export function createFilterBar({
   showMonth = true,
   semesters = [],
   subjects = [],
-  onChange
+  onChange,
+  onReset = null
 }) {
   if (!container) return null;
 
@@ -121,6 +123,7 @@ export function createFilterBar({
 
   resetBtn.addEventListener("click", () => {
     form.reset();
+    if (typeof onReset === "function") onReset();
     if (typeof onChange === "function") onChange(readValues());
   });
 

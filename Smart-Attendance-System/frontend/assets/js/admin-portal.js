@@ -1550,6 +1550,11 @@ async function initReports() {
           container: filterHost,
           semesters: data.semesters || [],
           subjects: data.subjects || [],
+          onReset: () => {
+            if (classFilter) classFilter.value = "";
+            if (teacherFilter) teacherFilter.value = "";
+            if (studentFilter) studentFilter.value = "";
+          },
           onChange: (values) => {
             barValues = values;
             load();

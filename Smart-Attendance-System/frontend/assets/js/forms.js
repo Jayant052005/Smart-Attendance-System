@@ -12,6 +12,16 @@ export function showFieldError(input, message) {
   input.classList.add("is-invalid");
   const feedback = input.parentElement?.querySelector(".invalid-feedback");
   if (feedback) feedback.textContent = message;
+
+  if (!input.dataset.scClearInvalidBound) {
+    input.dataset.scClearInvalidBound = "true";
+    const clearIfValid = () => {
+      const val = typeof input.value === "string" ? input.value.trim() : "";
+      if (val) input.classList.remove("is-invalid");
+    };
+    input.addEventListener("input", clearIfValid);
+    input.addEventListener("change", clearIfValid);
+  }
 }
 
 /**

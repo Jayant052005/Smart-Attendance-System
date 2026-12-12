@@ -54,18 +54,18 @@ Verify that the Student, Teacher and Super Admin interfaces are usable, responsi
 - [x] Correction UI requests a reason and displays the confirmed result.
 
 ## 6. Super Admin portal tests
-- [ ] Dashboard metrics match the API response.
-- [ ] Attendance chart updates when its period filter changes.
-- [ ] Student search, pagination and forms work.
-- [ ] Teacher search, pagination and forms work.
-- [ ] Class/batch forms validate required fields.
-- [ ] Subject/semester forms validate required fields.
-- [ ] Assignment forms display the selected class, teacher and subject clearly.
-- [ ] Timetable form validates day, start time and end time.
-- [ ] Holiday and exception forms display saved values correctly.
-- [ ] Reports support the available filters.
+- [x] Dashboard metrics match the API response.
+- [x] Attendance chart updates when its period filter changes.
+- [x] Student search, pagination and forms work.
+- [x] Teacher search, pagination and forms work.
+- [x] Class/batch forms validate required fields.
+- [x] Subject/semester forms validate required fields.
+- [x] Assignment forms display the selected class, teacher and subject clearly.
+- [x] Timetable form validates day, start time and end time.
+- [x] Holiday and exception forms display saved values correctly.
+- [x] Reports support the available filters.
 - [ ] Export controls handle unavailable, loading, success and failure states.
-- [ ] Destructive actions require confirmation.
+- [x] Destructive actions require confirmation.
 
 ## 7. Responsive tests
 - [x] Mobile cards stack without clipping.
