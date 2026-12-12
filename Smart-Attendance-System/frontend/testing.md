@@ -24,17 +24,17 @@ Verify that the Student, Teacher and Super Admin interfaces are usable, responsi
 - [x] No page-level horizontal overflow at supported viewport widths.
 
 ## 4. Student portal tests
-- [ ] Dashboard displays the signed-in student's summary.
-- [ ] Attendance totals and percentage match the API response.
-- [ ] Present, Absent and Not Marked are distinguishable.
-- [ ] Timetable displays subject, teacher, time and room when available.
-- [ ] Weekend/holiday/no-class states are clear.
-- [ ] Cancelled sessions are not labelled Absent.
-- [ ] Date, month, subject and semester filters work.
-- [ ] Changing filters refreshes the displayed records.
-- [ ] Only the student's own records are rendered.
+- [x] Dashboard displays the signed-in student's summary.
+- [x] Attendance totals and percentage match the API response.
+- [x] Present, Absent and Not Marked are distinguishable.
+- [x] Timetable displays subject, teacher, time and room when available.
+- [x] Weekend/holiday/no-class states are clear.
+- [x] Cancelled sessions are not labelled Absent.
+- [x] Date, month, subject and semester filters work.
+- [x] Changing filters refreshes the displayed records.
+- [x] Only the student's own records are rendered.
 - [ ] Print/download control handles success and failure.
-- [ ] Profile details render and editable fields validate where applicable.
+- [x] Profile details render and editable fields validate where applicable.
 
 ## 5. Teacher portal tests
 - [ ] Dashboard shows only assigned class/period information returned by the API.
@@ -49,7 +49,7 @@ Verify that the Student, Teacher and Super Admin interfaces are usable, responsi
 - [ ] Manual attendance can be reviewed before submission.
 - [ ] Submit is disabled while the request is pending.
 - [ ] The UI shows attendance as saved only after server confirmation.
-- [ ] Not-conducted submission requires a reason.
+- [ ] Not-conducted submission requires a reason.  
 - [ ] A cancelled session is displayed separately from an absent student.
 - [ ] Correction UI requests a reason and displays the confirmed result.
 
