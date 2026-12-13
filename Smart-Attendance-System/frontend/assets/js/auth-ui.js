@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", () => {
       isValid = false;
     }
 
-    if (!password) {
+    if (!password.trim()) {
       showFieldError(passwordInput, "Please enter your password.");
       isValid = false;
     }

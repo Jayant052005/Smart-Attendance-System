@@ -41,7 +41,7 @@ import { createStatCard, createStatusBadge, createProgressRing } from "./compone
 import { createDataTable } from "./components/data-table.js";
 import { createFilterBar } from "./components/filters.js";
 import { renderEmptyState, renderErrorState, renderLoadingState, showConfirmModal, showToast } from "./components/feedback.js";
-import { validateRequiredFields, validateTimeRange, clearFieldErrors, setFormPending } from "./forms.js";
+import { validateRequiredFields, validateFieldFormats, validateTimeRange, showFieldError, clearFieldErrors, setFormPending } from "./forms.js";
 import { CHART_COLORS, renderTrendChart } from "./charts.js";
 
 function createEl(tag, className = "", text = null) {
@@ -57,6 +57,21 @@ function createRecordStatusBadge(status) {
   const icon = createEl("i", `bi ${isActive ? "bi-check-circle-fill" : "bi-pause-circle"}`);
   icon.setAttribute("aria-hidden", "true");
   badge.append(icon, document.createTextNode(status));
+  return badge;
+}
+
+function createActivityBadge(act) {
+  const status = String(act?.status || "").toLowerCase();
+  const title = String(act?.title || "").toLowerCase();
+  if (status === "not-conducted") return createStatusBadge("not-conducted");
+  const isHoliday = status === "cancelled" || title.includes("holiday");
+  const label = act?.badgeLabel || (isHoliday ? "Holiday" : title.includes("enrolled") ? "Enrolled" : "Updated");
+  const badgeClass = isHoliday ? "sc-badge-cancelled" : "sc-badge-present";
+  const iconClass = isHoliday ? "bi-calendar-x" : "bi-check-circle-fill";
+  const badge = createEl("span", `sc-badge ${badgeClass}`);
+  const icon = createEl("i", `bi ${iconClass}`);
+  icon.setAttribute("aria-hidden", "true");
+  badge.append(icon, document.createTextNode(label));
   return badge;
 }
 
@@ -183,7 +198,7 @@ async function initDashboard() {
               createEl("div", "fw-medium", act.title),
               createEl("div", "sc-label-muted", act.timestamp)
             );
-            row.append(left, createStatusBadge(act.status));
+            row.append(left, createActivityBadge(act));
             frag.appendChild(row);
           });
           activityHost.replaceChildren(frag);
@@ -330,12 +345,23 @@ async function initStudents() {
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!validateRequiredFields(form)) return;
+    const requiredOk = validateRequiredFields(form);
+    const formatsOk = validateFieldFormats(form);
+    if (!requiredOk || !formatsOk) return;
+
+    const rollNumber = rollInput.value.trim();
+    const dupRoll = students.some(
+      (s) => s.id !== editIdInput.value && s.rollNumber.toLowerCase() === rollNumber.toLowerCase()
+    );
+    if (dupRoll) {
+      showFieldError(rollInput, "A student with this roll number already exists.");
+      return;
+    }
 
     setFormPending(saveBtn, true, "Saving...");
     try {
       const payload = {
-        rollNumber: rollInput.value.trim(),
+        rollNumber,
         name: nameInput.value.trim(),
         email: emailInput.value.trim(),
         classId: classInput.value,
@@ -494,12 +520,23 @@ async function initTeachers() {
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!validateRequiredFields(form)) return;
+    const requiredOk = validateRequiredFields(form);
+    const formatsOk = validateFieldFormats(form);
+    if (!requiredOk || !formatsOk) return;
+
+    const employeeCode = codeInput.value.trim();
+    const dupCode = teachers.some(
+      (t) => t.id !== editIdInput.value && t.employeeCode.toLowerCase() === employeeCode.toLowerCase()
+    );
+    if (dupCode) {
+      showFieldError(codeInput, "A teacher with this employee code already exists.");
+      return;
+    }
 
     setFormPending(saveBtn, true, "Saving...");
     try {
       const payload = {
-        employeeCode: codeInput.value.trim(),
+        employeeCode,
         name: nameInput.value.trim(),
         email: emailInput.value.trim(),
         department: deptInput.value.trim(),
@@ -570,7 +607,7 @@ async function initClassesAndAssignments() {
   const syncClassDropdown = () => {
     populateSelect(
       assignClassSelect,
-      classes,
+      classes.filter((c) => c.status === "Active"),
       "Select class/batch...",
       (c) => c.id,
       (c) => `${c.batch} — ${c.programme} (${c.semesterLabel || c.semester})`
@@ -629,6 +666,7 @@ async function initClassesAndAssignments() {
               try {
                 await setAdminClassStatus(row.id, nextStatus);
                 row.status = nextStatus;
+                syncClassDropdown();
                 renderClasses();
                 showToast({ message: `Batch ${row.batch} marked ${nextStatus}.`, type: "info" });
               } catch (err) {
@@ -746,7 +784,18 @@ async function initClassesAndAssignments() {
 
   classForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!validateRequiredFields(classForm)) return;
+    const requiredOk = validateRequiredFields(classForm);
+    const formatsOk = validateFieldFormats(classForm);
+    if (!requiredOk || !formatsOk) return;
+
+    const batch = batchInput.value.trim();
+    const dupBatch = classes.some(
+      (c) => c.id !== classEditId.value && c.batch.toLowerCase() === batch.toLowerCase()
+    );
+    if (dupBatch) {
+      showFieldError(batchInput, "A class with this batch code already exists.");
+      return;
+    }
 
     setFormPending(saveClassBtn, true, "Saving...");
     try {
@@ -755,8 +804,8 @@ async function initClassesAndAssignments() {
         programme: programmeInput.value.trim(),
         semester: semesterInput.value,
         semesterLabel: semObj ? semObj.name : semesterInput.value,
-        batch: batchInput.value.trim(),
-        capacity: Number(capacityInput.value) || 60
+        batch,
+        capacity: Number(capacityInput.value)
       };
 
       const res = await saveAdminClass(classEditId.value, payload);
@@ -890,7 +939,11 @@ async function initSubjectsAndSemesters() {
     const columns = [
       { key: "code", label: "Code" },
       { key: "name", label: "Subject Name" },
-      { key: "semester", label: "Semester" },
+      {
+        key: "semesterLabel",
+        label: "Semester",
+        render: (row) => semesters.find((s) => s.id === row.semester)?.name || row.semester
+      },
       { key: "credits", label: "Credits" },
       {
         key: "status",
@@ -1048,15 +1101,26 @@ async function initSubjectsAndSemesters() {
 
   subjectForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!validateRequiredFields(subjectForm)) return;
+    const requiredOk = validateRequiredFields(subjectForm);
+    const formatsOk = validateFieldFormats(subjectForm);
+    if (!requiredOk || !formatsOk) return;
+
+    const code = subjectCodeInput.value.trim().toUpperCase();
+    const dupCode = subjects.some(
+      (s) => s.id !== subjectEditId.value && s.code.toLowerCase() === code.toLowerCase()
+    );
+    if (dupCode) {
+      showFieldError(subjectCodeInput, "A subject with this code already exists.");
+      return;
+    }
 
     setFormPending(saveSubjectBtn, true, "Saving...");
     try {
       const payload = {
-        code: subjectCodeInput.value.trim().toUpperCase(),
+        code,
         name: subjectNameInput.value.trim(),
         semester: subjectSemesterInput.value,
-        credits: Number(subjectCreditsInput.value) || 4
+        credits: Number(subjectCreditsInput.value)
       };
       const res = await saveAdminSubject(subjectEditId.value, payload);
       const saved = res?.item || { id: subjectEditId.value || `SUB-${Date.now()}`, status: "Active", ...payload };
@@ -1081,10 +1145,19 @@ async function initSubjectsAndSemesters() {
     e.preventDefault();
     if (!validateRequiredFields(semesterForm)) return;
 
+    const code = semesterCodeInput.value.trim().toUpperCase();
+    const dupSem = semesters.some(
+      (s) => s.id !== semesterEditId.value && s.code.toLowerCase() === code.toLowerCase()
+    );
+    if (dupSem) {
+      showFieldError(semesterCodeInput, "A semester with this code already exists.");
+      return;
+    }
+
     setFormPending(saveSemesterBtn, true, "Saving...");
     try {
       const payload = {
-        code: semesterCodeInput.value.trim().toUpperCase(),
+        code,
         name: semesterNameInput.value.trim(),
         academicYear: semesterYearInput.value.trim(),
         status: semesterStatusInput.value
@@ -1266,6 +1339,23 @@ async function initTimetable() {
     const requiredOk = validateRequiredFields(form);
     const rangeOk = validateTimeRange(startInput, endInput);
     if (!requiredOk || !rangeOk) return;
+
+    const overlap = slots.find(
+      (s) =>
+        s.id !== editIdInput.value &&
+        s.day === daySelect.value &&
+        s.startTime < endInput.value &&
+        startInput.value < s.endTime &&
+        (s.classId === classSelect.value || s.teacherId === teacherSelect.value)
+    );
+    if (overlap) {
+      const reason = overlap.classId === classSelect.value
+        ? `Class ${classSelect.value} already has a scheduled period (${overlap.startTime} - ${overlap.endTime}) on ${daySelect.value}.`
+        : `${teacherNameOf(teacherSelect.value)} is already assigned (${overlap.startTime} - ${overlap.endTime}) on ${daySelect.value}.`;
+      showFieldError(startInput, reason);
+      showToast({ title: "Schedule Conflict", message: reason, type: "warning" });
+      return;
+    }
 
     setFormPending(saveBtn, true, "Saving...");
     try {
@@ -1503,6 +1593,7 @@ async function initReports() {
 
   let barValues = {};
   let filteredRows = [];
+  let visibleRows = [];
   let table = null;
   let dropdownsReady = false;
 
@@ -1526,6 +1617,12 @@ async function initReports() {
       frag.appendChild(col);
     });
     statsHost.replaceChildren(frag);
+  };
+
+  const syncVisibleState = (rows) => {
+    visibleRows = rows;
+    renderSummaryCards(rows);
+    if (downloadBtn) downloadBtn.disabled = rows.length === 0;
   };
 
   const getCombinedFilters = () => ({
@@ -1554,6 +1651,7 @@ async function initReports() {
             if (classFilter) classFilter.value = "";
             if (teacherFilter) teacherFilter.value = "";
             if (studentFilter) studentFilter.value = "";
+            table?.clearSearch();
           },
           onChange: (values) => {
             barValues = values;
@@ -1562,8 +1660,6 @@ async function initReports() {
         });
         dropdownsReady = true;
       }
-
-      renderSummaryCards(filteredRows);
 
       if (!table) {
         table = createDataTable({
@@ -1592,7 +1688,8 @@ async function initReports() {
           rows: filteredRows,
           pageSize: 8,
           searchPlaceholder: "Search class, subject, or teacher...",
-          emptyMessage: "No institution report records match the selected filters."
+          emptyMessage: "No institution report records match the selected filters.",
+          onFilterChange: syncVisibleState
         });
       } else {
         table.updateRows(filteredRows);
@@ -1600,6 +1697,7 @@ async function initReports() {
     } catch (err) {
       handleApiError(err, { title: "Unable to Load Reports" });
       renderErrorState(tableHost, err.message, load);
+      syncVisibleState([]);
       table = null;
     }
   };
@@ -1611,14 +1709,19 @@ async function initReports() {
   printBtn?.addEventListener("click", () => window.print());
 
   downloadBtn?.addEventListener("click", async () => {
+    if (!visibleRows.length) {
+      showToast({ message: "No report records available to export.", type: "warning" });
+      return;
+    }
     setFormPending(downloadBtn, true, "Exporting...");
     try {
-      await exportAdminReport(getCombinedFilters(), filteredRows);
+      await exportAdminReport(getCombinedFilters(), visibleRows);
       showToast({ message: "Institution report CSV downloaded.", type: "success" });
     } catch (err) {
       handleApiError(err, { title: "Export Failed" });
     } finally {
       setFormPending(downloadBtn, false);
+      if (downloadBtn) downloadBtn.disabled = visibleRows.length === 0;
     }
   });
 
@@ -1643,6 +1746,7 @@ async function initSettings() {
   const resetBtn = document.getElementById("resetSettingsBtn");
   const saveBtn = document.getElementById("saveSettingsBtn");
 
+  let defaultSettings = {};
   let baselineSettings = {};
 
   const applyValues = (s) => {
@@ -1658,20 +1762,23 @@ async function initSettings() {
 
   try {
     const data = await getAdminSettings();
-    baselineSettings = data.settings || {};
+    defaultSettings = { ...(data.settings || {}) };
+    baselineSettings = { ...defaultSettings };
     applyValues(baselineSettings);
   } catch (err) {
     handleApiError(err, { title: "Unable to Load Settings" });
   }
 
   resetBtn?.addEventListener("click", () => {
-    applyValues(baselineSettings);
-    showToast({ message: "Settings restored to loaded values.", type: "info" });
+    applyValues(defaultSettings);
+    showToast({ message: "Settings restored to default values.", type: "info" });
   });
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!validateRequiredFields(form)) return;
+    const requiredOk = validateRequiredFields(form);
+    const formatsOk = validateFieldFormats(form);
+    if (!requiredOk || !formatsOk) return;
 
     setFormPending(saveBtn, true, "Saving...");
     try {

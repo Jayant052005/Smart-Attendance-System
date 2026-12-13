@@ -48,8 +48,27 @@ export function validateRequiredFields(form) {
   form.querySelectorAll("[required]").forEach((input) => {
     const value = typeof input.value === "string" ? input.value.trim() : "";
     if (!value) {
-      const label = form.querySelector(`label[for="${input.id}"]`)?.textContent || "This field";
+      const rawLabel = form.querySelector(`label[for="${input.id}"]`)?.textContent || "This field";
+      const label = rawLabel.replace(/\s*\*\s*$/, "").trim() || "This field";
       showFieldError(input, `${label} is required.`);
+      valid = false;
+    }
+  });
+
+  form.querySelectorAll('input[type="number"]').forEach((input) => {
+    const raw = input.value.trim();
+    if (!raw) return;
+    const num = Number(raw);
+    const min = input.min !== "" ? Number(input.min) : null;
+    const max = input.max !== "" ? Number(input.max) : null;
+    if (!Number.isFinite(num)) {
+      showFieldError(input, "Please enter a valid number.");
+      valid = false;
+    } else if (min !== null && num < min) {
+      showFieldError(input, max !== null ? `Enter a value between ${min} and ${max}.` : `Must be at least ${min}.`);
+      valid = false;
+    } else if (max !== null && num > max) {
+      showFieldError(input, min !== null ? `Enter a value between ${min} and ${max}.` : `Must be ${max} or less.`);
       valid = false;
     }
   });
@@ -83,6 +102,24 @@ export function validateFieldFormats(form) {
     const telOk = /^[+\d\s()-]{7,20}$/.test(value) && digitCount >= 7;
     if (!telOk) {
       showFieldError(input, "Please enter a valid phone number (at least 7 digits).");
+      valid = false;
+    }
+  });
+
+  form.querySelectorAll('input[type="number"]').forEach((input) => {
+    const raw = input.value.trim();
+    if (!raw) return;
+    const num = Number(raw);
+    const min = input.min !== "" ? Number(input.min) : null;
+    const max = input.max !== "" ? Number(input.max) : null;
+    if (!Number.isFinite(num)) {
+      showFieldError(input, "Please enter a valid number.");
+      valid = false;
+    } else if (min !== null && num < min) {
+      showFieldError(input, max !== null ? `Enter a value between ${min} and ${max}.` : `Must be at least ${min}.`);
+      valid = false;
+    } else if (max !== null && num > max) {
+      showFieldError(input, min !== null ? `Enter a value between ${min} and ${max}.` : `Must be ${max} or less.`);
       valid = false;
     }
   });
