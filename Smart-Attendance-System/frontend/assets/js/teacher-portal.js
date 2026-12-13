@@ -24,7 +24,7 @@ import { createStatCard, createStatusBadge, createProgressRing } from "./compone
 import { createDataTable } from "./components/data-table.js";
 import { createFilterBar } from "./components/filters.js";
 import { renderEmptyState, renderErrorState, renderLoadingState, showConfirmModal, showToast } from "./components/feedback.js";
-import { validateRequiredFields, clearFieldErrors, setFormPending } from "./forms.js";
+import { validateRequiredFields, validateFieldFormats, clearFieldErrors, setFormPending } from "./forms.js";
 
 const SESSION_BADGE_MAP = {
   submitted: { label: "Submitted", className: "sc-badge-present", icon: "bi-check-circle-fill" },
@@ -478,14 +478,15 @@ async function initTakeAttendance() {
     });
     liveDraftCounts.replaceChildren(frag);
 
-    const lockedByNotConducted = session.sessionState === "not-conducted";
-    if (submitAttendanceBtn) submitAttendanceBtn.disabled = lockedByNotConducted;
-    if (markRemainingAbsentBtn) markRemainingAbsentBtn.disabled = lockedByNotConducted || counts.notMarked === 0;
+    const lockCapture = session.sessionState === "not-conducted" || session.sessionState === "submitted";
+    if (submitAttendanceBtn) submitAttendanceBtn.disabled = lockCapture;
+    if (markRemainingAbsentBtn) markRemainingAbsentBtn.disabled = lockCapture || counts.notMarked === 0;
   };
 
   const syncSessionActionLocks = () => {
     const session = getCurrentSession();
-    const locked = session?.sessionState === "not-conducted";
+    const isNotConducted = session?.sessionState === "not-conducted";
+    const lockCapture = isNotConducted || session?.sessionState === "submitted";
     const qrSubmitBtn = qrTokenForm?.querySelector('button[type="submit"]');
 
     [
@@ -494,13 +495,18 @@ async function initTakeAttendance() {
       qrTokenInput,
       qrSubmitBtn,
       notConductedReason,
-      notConductedSubmitBtn,
+      notConductedSubmitBtn
+    ].forEach((el) => {
+      if (el) el.disabled = lockCapture;
+    });
+
+    [
       correctionStudentSelect,
       correctionNewStatus,
       correctionReason,
       correctionSubmitBtn
     ].forEach((el) => {
-      if (el) el.disabled = locked;
+      if (el) el.disabled = isNotConducted;
     });
   };
 
@@ -530,8 +536,8 @@ async function initTakeAttendance() {
       } else if (session.sessionState === "submitted") {
         submissionBanner.className = "alert alert-success mt-3 mb-0";
         submissionBanner.textContent = session.submittedAt
-          ? `Session attendance confirmed (${session.submittedAt}). Use the Corrections tab for any permitted edits.`
-          : "Session attendance confirmed.";
+          ? `Session attendance confirmed — ${session.submittedAt}. Use the Corrections tab for any permitted edits.`
+          : "Session attendance confirmed. Use the Corrections tab for any permitted edits.";
       } else {
         submissionBanner.className = "alert mt-3 mb-0 d-none";
         submissionBanner.textContent = "";
@@ -589,7 +595,7 @@ async function initTakeAttendance() {
 
   const buildStatusControls = (student) => {
     const session = getCurrentSession();
-    const disabled = session?.sessionState === "not-conducted";
+    const disabled = session?.sessionState === "not-conducted" || session?.sessionState === "submitted";
     const group = createEl("div", "sc-status-toggle-group");
     group.setAttribute("role", "group");
     group.setAttribute("aria-label", `Attendance status for ${student.name}`);
@@ -667,6 +673,10 @@ async function initTakeAttendance() {
 
     if (session.sessionState === "not-conducted") {
       showScanFeedback("This session is marked Not Conducted. Scanning is disabled.", "warning");
+      return;
+    }
+    if (session.sessionState === "submitted") {
+      showScanFeedback("This session is already confirmed. Use the Corrections tab for permitted edits.", "info");
       return;
     }
 
@@ -875,7 +885,7 @@ async function initTakeAttendance() {
   submitAttendanceBtn?.addEventListener("click", async () => {
     const session = getCurrentSession();
     const roster = getCurrentRoster();
-    if (!session) return;
+    if (!session || session.sessionState === "not-conducted" || session.sessionState === "submitted") return;
 
     const counts = computeRosterCounts(roster, session.sessionState);
     const confirmed = await showConfirmModal({
@@ -894,8 +904,9 @@ async function initTakeAttendance() {
       );
       session.sessionState = res?.sessionState || "submitted";
       session.submittedAt = res?.submittedAt || "Confirmed by server";
+      stopCamera(true);
       renderSessionHeader();
-      renderLiveCounts();
+      renderManualRoster();
       showToast({
         title: "Attendance Submitted",
         message: res?.devPreview
@@ -907,13 +918,15 @@ async function initTakeAttendance() {
       handleApiError(err, { title: "Submission Failed" });
     } finally {
       setFormPending(submitAttendanceBtn, false);
+      syncSessionActionLocks();
+      renderLiveCounts();
     }
   });
 
   notConductedForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const session = getCurrentSession();
-    if (session?.sessionState === "not-conducted") return;
+    if (!session || session.sessionState === "not-conducted" || session.sessionState === "submitted") return;
     if (!validateRequiredFields(notConductedForm)) return;
 
     const reason = notConductedReason.value.trim();
@@ -932,8 +945,6 @@ async function initTakeAttendance() {
       session.notConductedReason = res?.notConductedReason || reason;
       stopCamera(true);
       renderSessionHeader();
-      syncSessionActionLocks();
-      renderLiveCounts();
       renderManualRoster();
       showToast({
         title: "Session Marked Not Conducted",
@@ -950,6 +961,8 @@ async function initTakeAttendance() {
       });
     } finally {
       setFormPending(notConductedSubmitBtn, false);
+      syncSessionActionLocks();
+      renderLiveCounts();
     }
   });
 
@@ -1022,6 +1035,10 @@ async function initTakeAttendance() {
     currentSessionId = sessionId;
     stopCamera(true);
     qrScanFeedback?.classList.add("d-none");
+    qrTokenForm?.reset();
+    notConductedForm?.reset();
+    correctionForm?.reset();
+    clearFieldErrors(qrTokenForm);
     clearFieldErrors(notConductedForm);
     clearFieldErrors(correctionForm);
     renderSessionHeader();
@@ -1122,6 +1139,7 @@ async function initReports() {
   let table = null;
   let activeFilters = {};
   let currentRows = [];
+  let visibleRows = [];
 
   const renderSummaryCards = (rows) => {
     if (!statsHost) return;
@@ -1146,13 +1164,18 @@ async function initReports() {
     statsHost.replaceChildren(frag);
   };
 
+  const syncVisibleState = (filtered) => {
+    visibleRows = filtered;
+    renderSummaryCards(filtered);
+    if (downloadBtn) downloadBtn.disabled = filtered.length === 0;
+  };
+
   const load = async (filters = {}) => {
     activeFilters = filters;
     if (!table) renderLoadingState(tableHost, 4);
     try {
       const data = await getTeacherReports(filters);
       currentRows = data.records || [];
-      renderSummaryCards(currentRows);
 
       if (!table) {
         table = createDataTable({
@@ -1181,13 +1204,15 @@ async function initReports() {
           rows: currentRows,
           pageSize: 8,
           searchPlaceholder: "Search subject or batch...",
-          emptyMessage: "No session reports match the selected filters."
+          emptyMessage: "No session reports match the selected filters.",
+          onFilterChange: syncVisibleState
         });
 
         createFilterBar({
           container: filterHost,
           semesters: data.semesters || [],
           subjects: data.subjects || [],
+          onReset: () => table?.clearSearch(),
           onChange: (values) => load(values)
         });
       } else {
@@ -1203,14 +1228,19 @@ async function initReports() {
   printBtn?.addEventListener("click", () => window.print());
 
   downloadBtn?.addEventListener("click", async () => {
+    if (!visibleRows.length) {
+      showToast({ message: "No report records available to export.", type: "warning" });
+      return;
+    }
     setFormPending(downloadBtn, true, "Exporting...");
     try {
-      await exportTeacherReport(activeFilters, currentRows);
+      await exportTeacherReport(activeFilters, visibleRows);
       showToast({ message: "Class attendance CSV downloaded.", type: "success" });
     } catch (err) {
       handleApiError(err, { title: "Export Failed" });
     } finally {
       setFormPending(downloadBtn, false);
+      if (downloadBtn) downloadBtn.disabled = visibleRows.length === 0;
     }
   });
 
@@ -1245,7 +1275,9 @@ async function initProfile() {
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!validateRequiredFields(form)) return;
+    const requiredOk = validateRequiredFields(form);
+    const formatsOk = validateFieldFormats(form);
+    if (!requiredOk || !formatsOk) return;
 
     const submitBtn = form.querySelector('button[type="submit"]');
     setFormPending(submitBtn, true, "Updating...");

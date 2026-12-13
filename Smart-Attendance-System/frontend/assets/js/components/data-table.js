@@ -15,7 +15,8 @@ let tableInstanceCount = 0;
  *   rows: Array<Record<string, any>>,
  *   pageSize?: number,
  *   searchPlaceholder?: string,
- *   emptyMessage?: string
+ *   emptyMessage?: string,
+ *   onFilterChange?: (filteredRows: Array<Record<string, any>>) => void
  * }} config
  */
 export function createDataTable({
@@ -24,7 +25,8 @@ export function createDataTable({
   rows = [],
   pageSize = 10,
   searchPlaceholder = "Search records...",
-  emptyMessage = "No matching records found."
+  emptyMessage = "No matching records found.",
+  onFilterChange = null
 }) {
   if (!container) return null;
 
@@ -80,6 +82,7 @@ export function createDataTable({
 
   const render = () => {
     const filtered = getFilteredRows();
+    if (typeof onFilterChange === "function") onFilterChange(filtered);
     const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
     if (currentPage > totalPages) currentPage = totalPages;
 
@@ -89,7 +92,10 @@ export function createDataTable({
     countLabel.textContent = `${filtered.length} record${filtered.length === 1 ? "" : "s"}`;
 
     if (filtered.length === 0) {
-      renderEmptyState(bodyHost, emptyMessage);
+      const msg = query && allRows.length > 0
+        ? `No matching records for "${query}".`
+        : emptyMessage;
+      renderEmptyState(bodyHost, msg);
       paginationHost.replaceChildren();
       return;
     }
@@ -179,6 +185,13 @@ export function createDataTable({
   return {
     updateRows(nextRows) {
       allRows = [...(nextRows || [])];
+      currentPage = 1;
+      render();
+    },
+    clearSearch() {
+      if (!query && !searchInput.value) return;
+      query = "";
+      searchInput.value = "";
       currentPage = 1;
       render();
     }

@@ -58,6 +58,39 @@ export function validateRequiredFields(form) {
 }
 
 /**
+ * Validates email and phone input formats for non-empty fields inside a form.
+ * @param {HTMLFormElement} form
+ * @returns {boolean}
+ */
+export function validateFieldFormats(form) {
+  if (!form) return false;
+  let valid = true;
+
+  form.querySelectorAll('input[type="email"]').forEach((input) => {
+    const value = input.value.trim();
+    if (!value) return;
+    const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+    if (!emailOk) {
+      showFieldError(input, "Please enter a valid email address.");
+      valid = false;
+    }
+  });
+
+  form.querySelectorAll('input[type="tel"]').forEach((input) => {
+    const value = input.value.trim();
+    if (!value) return;
+    const digitCount = (value.match(/\d/g) || []).length;
+    const telOk = /^[+\d\s()-]{7,20}$/.test(value) && digitCount >= 7;
+    if (!telOk) {
+      showFieldError(input, "Please enter a valid phone number (at least 7 digits).");
+      valid = false;
+    }
+  });
+
+  return valid;
+}
+
+/**
  * Validates that an end time is strictly after a start time (`HH:MM`).
  * @param {HTMLInputElement} startInput
  * @param {HTMLInputElement} endInput
