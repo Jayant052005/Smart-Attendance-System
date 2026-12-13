@@ -1,8 +1,8 @@
-"""QR credential, audit log, and notification models."""
+﻿"""QR credential, audit log, and notification models."""
 
 from datetime import datetime, timezone
 from sqlalchemy.dialects import postgresql
-from app.extensions import db
+from app.extensions import BaseModel, PK_TYPE, db
 
 
 def _utcnow():
@@ -12,10 +12,10 @@ def _utcnow():
 _JSON_VARIANT = db.JSON().with_variant(postgresql.JSONB(), "postgresql")
 
 
-class StudentQRIdentifier(db.Model):
+class StudentQRIdentifier(BaseModel):
     __tablename__ = "student_qr_identifiers"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     student_id = db.Column(
         db.BigInteger, db.ForeignKey("students.id", ondelete="RESTRICT"), nullable=False
     )
@@ -29,10 +29,10 @@ class StudentQRIdentifier(db.Model):
     )
 
 
-class AuditLog(db.Model):
+class AuditLog(BaseModel):
     __tablename__ = "audit_logs"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     actor_user_id = db.Column(
         db.BigInteger, db.ForeignKey("users.id", ondelete="SET NULL")
     )
@@ -49,10 +49,10 @@ class AuditLog(db.Model):
     )
 
 
-class Notification(db.Model):
+class Notification(BaseModel):
     __tablename__ = "notifications"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     user_id = db.Column(
         db.BigInteger, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )

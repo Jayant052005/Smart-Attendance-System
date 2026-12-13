@@ -1,17 +1,17 @@
-"""Student and Teacher profile models."""
+﻿"""Student and Teacher profile models."""
 
 from datetime import datetime, timezone
-from app.extensions import db
+from app.extensions import BaseModel, PK_TYPE, db
 
 
 def _utcnow():
     return datetime.now(timezone.utc)
 
 
-class Student(db.Model):
+class Student(BaseModel):
     __tablename__ = "students"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     user_id = db.Column(
         db.BigInteger, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, unique=True
     )
@@ -27,10 +27,10 @@ class Student(db.Model):
     user = db.relationship("User", backref=db.backref("student_profile", uselist=False))
 
 
-class Teacher(db.Model):
+class Teacher(BaseModel):
     __tablename__ = "teachers"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     user_id = db.Column(
         db.BigInteger, db.ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, unique=True
     )

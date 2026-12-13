@@ -1,17 +1,17 @@
-"""Class session, attendance record, and correction history models."""
+﻿"""Class session, attendance record, and correction history models."""
 
 from datetime import datetime, timezone
-from app.extensions import db
+from app.extensions import BaseModel, PK_TYPE, db
 
 
 def _utcnow():
     return datetime.now(timezone.utc)
 
 
-class ClassSession(db.Model):
+class ClassSession(BaseModel):
     __tablename__ = "class_sessions"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     timetable_entry_id = db.Column(
         db.BigInteger,
         db.ForeignKey("timetable_entries.id", ondelete="RESTRICT"),
@@ -44,10 +44,10 @@ class ClassSession(db.Model):
     )
 
 
-class AttendanceRecord(db.Model):
+class AttendanceRecord(BaseModel):
     __tablename__ = "attendance_records"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     session_id = db.Column(
         db.BigInteger, db.ForeignKey("class_sessions.id", ondelete="RESTRICT"), nullable=False
     )
@@ -76,10 +76,10 @@ class AttendanceRecord(db.Model):
     )
 
 
-class AttendanceCorrection(db.Model):
+class AttendanceCorrection(BaseModel):
     __tablename__ = "attendance_corrections"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     attendance_record_id = db.Column(
         db.BigInteger,
         db.ForeignKey("attendance_records.id", ondelete="RESTRICT"),

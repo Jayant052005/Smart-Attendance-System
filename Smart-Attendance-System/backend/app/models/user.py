@@ -1,20 +1,20 @@
-"""User authentication model."""
+﻿"""User authentication model."""
 
 from datetime import datetime, timezone
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from app.extensions import db
+from app.extensions import BaseModel, PK_TYPE, db
 
 
 def _utcnow():
     return datetime.now(timezone.utc)
 
 
-class User(UserMixin, db.Model):
+class User(UserMixin, BaseModel):
     __tablename__ = "users"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     email = db.Column(db.String(255), nullable=False, unique=True, index=True)
     password_hash = db.Column(db.Text, nullable=False)
     role = db.Column(db.String(20), nullable=False)

@@ -1,13 +1,13 @@
-"""Student enrollment and teacher assignment models."""
+﻿"""Student enrollment and teacher assignment models."""
 
 from datetime import date
-from app.extensions import db
+from app.extensions import BaseModel, PK_TYPE, db
 
 
-class StudentEnrollment(db.Model):
+class StudentEnrollment(BaseModel):
     __tablename__ = "student_enrollments"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     student_id = db.Column(
         db.BigInteger, db.ForeignKey("students.id", ondelete="RESTRICT"), nullable=False
     )
@@ -37,10 +37,10 @@ class StudentEnrollment(db.Model):
     )
 
 
-class TeacherAssignment(db.Model):
+class TeacherAssignment(BaseModel):
     __tablename__ = "teacher_assignments"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     teacher_id = db.Column(
         db.BigInteger, db.ForeignKey("teachers.id", ondelete="RESTRICT"), nullable=False
     )

@@ -1,17 +1,17 @@
-"""Timetable, holiday, and schedule exception models."""
+﻿"""Timetable, holiday, and schedule exception models."""
 
 from datetime import datetime, timezone
-from app.extensions import db
+from app.extensions import BaseModel, PK_TYPE, db
 
 
 def _utcnow():
     return datetime.now(timezone.utc)
 
 
-class TimetableEntry(db.Model):
+class TimetableEntry(BaseModel):
     __tablename__ = "timetable_entries"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     class_id = db.Column(
         db.BigInteger, db.ForeignKey("classes.id", ondelete="RESTRICT"), nullable=False
     )
@@ -44,10 +44,10 @@ class TimetableEntry(db.Model):
     )
 
 
-class Holiday(db.Model):
+class Holiday(BaseModel):
     __tablename__ = "holidays"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     holiday_date = db.Column(db.Date, nullable=False, unique=True)
     name = db.Column(db.String(160), nullable=False)
     description = db.Column(db.Text)
@@ -55,10 +55,10 @@ class Holiday(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow)
 
 
-class TimetableException(db.Model):
+class TimetableException(BaseModel):
     __tablename__ = "timetable_exceptions"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     timetable_entry_id = db.Column(
         db.BigInteger,
         db.ForeignKey("timetable_entries.id", ondelete="RESTRICT"),

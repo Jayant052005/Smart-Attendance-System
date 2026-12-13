@@ -2,9 +2,35 @@
 
 from flask import Blueprint, jsonify
 
+from app.auth import auth_bp
+from app.security.authz import (
+    require_admin,
+    require_student_ownership,
+    require_teacher_class_access,
+)
+
 api_v1_bp = Blueprint("api_v1", __name__, url_prefix="/api/v1")
+api_v1_bp.register_blueprint(auth_bp)
 
 
 @api_v1_bp.get("/health")
 def health_check():
     return jsonify({"status": "ok", "version": "v1"}), 200
+
+
+@api_v1_bp.get("/admin/auth-check")
+@require_admin
+def admin_auth_check():
+    return jsonify({"ok": True, "scope": "admin"}), 200
+
+
+@api_v1_bp.get("/teachers/me/classes/<int:class_id>/auth-check")
+def teacher_class_auth_check(class_id: int):
+    teacher = require_teacher_class_access(class_id)
+    return jsonify({"ok": True, "teacherId": teacher.id, "classId": class_id}), 200
+
+
+@api_v1_bp.get("/student/<int:student_id>/auth-check")
+def student_ownership_auth_check(student_id: int):
+    student = require_student_ownership(student_id)
+    return jsonify({"ok": True, "studentId": student.id}), 200

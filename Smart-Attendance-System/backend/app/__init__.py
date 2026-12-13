@@ -4,12 +4,13 @@ import os
 from pathlib import Path
 from flask import Flask
 
+from app import models  # noqa: F401 - register models with SQLAlchemy/Migrate
 from app.api import api_v1_bp
 from app.config import CONFIG_BY_NAME
-from app.errors import register_error_handlers
+from app.errors import ApiError, register_error_handlers
 from app.extensions import cors, db, login_manager, migrate
 from app.logging_config import configure_logging
-from app import models  # noqa: F401 - register models with SQLAlchemy/Migrate
+from app.security.csrf import verify_csrf_on_write
 
 
 def create_app(config_name: str | None = None) -> Flask:
@@ -35,6 +36,11 @@ def create_app(config_name: str | None = None) -> Flask:
     def load_user(user_id: str):
         return db.session.get(models.User, int(user_id))
 
+    @login_manager.unauthorized_handler
+    def handle_unauthorized():
+        raise ApiError("Authentication required.", status_code=401, code="UNAUTHORIZED")
+
+    app.before_request(verify_csrf_on_write)
     app.register_blueprint(api_v1_bp)
     register_error_handlers(app)
 

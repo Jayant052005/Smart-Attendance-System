@@ -1,26 +1,26 @@
-"""Academic structure models: departments, programs, terms, classes, subjects."""
+﻿"""Academic structure models: departments, programs, terms, classes, subjects."""
 
 from datetime import datetime, timezone
-from app.extensions import db
+from app.extensions import BaseModel, PK_TYPE, db
 
 
 def _utcnow():
     return datetime.now(timezone.utc)
 
 
-class Department(db.Model):
+class Department(BaseModel):
     __tablename__ = "departments"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     name = db.Column(db.String(120), nullable=False, unique=True)
     code = db.Column(db.String(30), unique=True)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
 
 
-class Program(db.Model):
+class Program(BaseModel):
     __tablename__ = "programs"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     department_id = db.Column(
         db.BigInteger, db.ForeignKey("departments.id", ondelete="RESTRICT")
     )
@@ -29,10 +29,10 @@ class Program(db.Model):
     is_active = db.Column(db.Boolean, nullable=False, default=True)
 
 
-class AcademicTerm(db.Model):
+class AcademicTerm(BaseModel):
     __tablename__ = "academic_terms"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     name = db.Column(db.String(100), nullable=False)
     academic_year = db.Column(db.String(20), nullable=False)
     semester_number = db.Column(db.SmallInteger)
@@ -46,10 +46,10 @@ class AcademicTerm(db.Model):
     )
 
 
-class AcademicClass(db.Model):
+class AcademicClass(BaseModel):
     __tablename__ = "classes"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     department_id = db.Column(
         db.BigInteger, db.ForeignKey("departments.id", ondelete="RESTRICT")
     )
@@ -71,10 +71,10 @@ class AcademicClass(db.Model):
     )
 
 
-class Subject(db.Model):
+class Subject(BaseModel):
     __tablename__ = "subjects"
 
-    id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
+    id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     program_id = db.Column(
         db.BigInteger, db.ForeignKey("programs.id", ondelete="RESTRICT")
     )

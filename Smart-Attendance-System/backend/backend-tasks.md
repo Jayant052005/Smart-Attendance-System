@@ -24,15 +24,15 @@
 
 ## Phase 2: Authentication and Authorization
 
-- [ ] Verify login, logout, and current-user (`/auth/me`) implementation.
-- [ ] Verify secure password hashing and session lifecycle.
-- [ ] Implement CSRF protection for cookie-authenticated writes.
-- [ ] Verify role-based access and record-level permission checks.
-- [ ] Add or correct teacher assignment authorization.
-- [ ] Add student ownership checks.
-- [ ] Add administrator permissions.
-- [ ] Implement login throttling and safe error responses.
-- [ ] Test unauthorized requests.
+- [x] Verify login, logout, and current-user (`/auth/me`) implementation.
+- [x] Verify secure password hashing and session lifecycle.
+- [x] Implement CSRF protection for cookie-authenticated writes.
+- [x] Verify role-based access and record-level permission checks.
+- [x] Add or correct teacher assignment authorization.
+- [x] Add student ownership checks.
+- [x] Add administrator permissions.
+- [x] Implement login throttling and safe error responses.
+- [x] Test unauthorized requests.
 
 ## Phase 3: Student Management
 
