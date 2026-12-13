@@ -68,14 +68,14 @@
 
 ## Phase 6: Attendance Sessions
 
-- [ ] Reuse existing class_sessions.
-- [ ] Generate class sessions from timetable applying `Asia/Kolkata` timezone, weekends, holidays, and exceptions (preventing duplicates).
-- [ ] Implement session creation.
-- [ ] Validate teacher assignment.
-- [ ] Implement session activation.
-- [ ] Implement session closure.
-- [ ] Implement cancelled/not-conducted status.
-- [ ] Preserve session history.
+- [x] Reuse existing class_sessions.
+- [x] Generate class sessions from timetable applying `Asia/Kolkata` timezone, weekends, holidays, and exceptions (preventing duplicates).
+- [x] Implement session creation.
+- [x] Validate teacher assignment.
+- [x] Implement session activation.
+- [x] Implement session closure.
+- [x] Implement cancelled/not-conducted status.
+- [x] Preserve session history.
 
 ## Phase 7: QR Attendance
 

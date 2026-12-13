@@ -503,6 +503,17 @@ def create_timetable_exception(payload: dict, actor_user_id: int) -> dict:
             teacher_id=entry.teacher_id,
             room=entry.room,
         )
+    elif exception_type == "extra_class" and (
+        payload.get("replacementStartsAt") or payload.get("replacementEndsAt")
+    ):
+        rep_start = _parse_time(payload.get("replacementStartsAt"), "replacementStartsAt")
+        rep_end = _parse_time(payload.get("replacementEndsAt"), "replacementEndsAt")
+        if rep_end <= rep_start:
+            raise ApiError(
+                "Extra class replacementEndsAt must be after replacementStartsAt.",
+                status_code=422,
+                code="VALIDATION_ERROR",
+            )
 
     exc_row = TimetableException(
         timetable_entry_id=entry.id,

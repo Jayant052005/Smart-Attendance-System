@@ -10,6 +10,7 @@ from app.security.authz import (
     require_student_ownership,
     require_teacher_class_access,
 )
+from app.sessions import admin_sessions_bp, teacher_sessions_bp
 from app.students import admin_students_bp
 from app.teachers import admin_teachers_bp, teacher_portal_bp
 from app.timetable import admin_timetable_bp
@@ -21,6 +22,8 @@ api_v1_bp.register_blueprint(admin_academics_bp)
 api_v1_bp.register_blueprint(admin_teachers_bp)
 api_v1_bp.register_blueprint(admin_timetable_bp)
 api_v1_bp.register_blueprint(teacher_portal_bp)
+api_v1_bp.register_blueprint(admin_sessions_bp)
+api_v1_bp.register_blueprint(teacher_sessions_bp)
 api_v1_bp.register_blueprint(admin_qr_bp)
 api_v1_bp.register_blueprint(student_qr_bp)
 
