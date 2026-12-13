@@ -15,12 +15,12 @@
 
 ## Phase 1B: Flask Foundation & Database Setup
 
-- [ ] Create Flask application factory and configuration.
-- [ ] Configure SQLAlchemy and Flask-Migrate.
-- [ ] Add `/api/v1` blueprints, centralized error handlers, and logging.
-- [ ] Add `.env.example` without real secrets.
-- [ ] Implement core SQLAlchemy models (`users`, `departments`, `programs`, `academic_terms`, `classes`, `students`, `teachers`, `subjects`, `student_enrollments`, `teacher_assignments`, `timetable_entries`, `holidays`, `timetable_exceptions`, `class_sessions`, `attendance_records`, `student_qr_identifiers`, `audit_logs`, `notifications`).
-- [ ] Add database constraints, indexes, and initial migration.
+- [x] Create Flask application factory and configuration.
+- [x] Configure SQLAlchemy and Flask-Migrate.
+- [x] Add `/api/v1` blueprints, centralized error handlers, and logging.
+- [x] Add `.env.example` without real secrets.
+- [x] Implement core SQLAlchemy models (`users`, `departments`, `programs`, `academic_terms`, `classes`, `students`, `teachers`, `subjects`, `student_enrollments`, `teacher_assignments`, `timetable_entries`, `holidays`, `timetable_exceptions`, `class_sessions`, `attendance_records`, `student_qr_identifiers`, `audit_logs`, `notifications`).
+- [x] Add database constraints, indexes, and initial migration.
 
 ## Phase 2: Authentication and Authorization
 
