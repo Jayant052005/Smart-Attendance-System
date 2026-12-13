@@ -1,4 +1,4 @@
-﻿"""QR credential, audit log, and notification models."""
+"""QR credential, audit log, and notification models."""
 
 from datetime import datetime, timezone
 from sqlalchemy.dialects import postgresql
@@ -26,6 +26,13 @@ class StudentQRIdentifier(BaseModel):
 
     __table_args__ = (
         db.Index("idx_qr_student_active", "student_id", "revoked_at"),
+        db.Index(
+            "uq_qr_one_active_per_student",
+            "student_id",
+            unique=True,
+            sqlite_where=db.text("revoked_at IS NULL"),
+            postgresql_where=db.text("revoked_at IS NULL"),
+        ),
     )
 
 

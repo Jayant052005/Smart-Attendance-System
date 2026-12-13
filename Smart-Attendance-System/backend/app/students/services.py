@@ -10,7 +10,9 @@ from app.extensions import db
 from app.models.academic import AcademicClass, AcademicTerm, Department, Program
 from app.models.enrollment import StudentEnrollment
 from app.models.profiles import Student
+from app.models.security import StudentQRIdentifier
 from app.models.user import User
+from app.qr.services import issue_student_qr
 from app.security.audit import record_audit_log
 
 
@@ -133,6 +135,18 @@ def serialize_student(student: Student, enrollment: StudentEnrollment | None = N
     prog = db.session.get(Program, cls.program_id) if cls and cls.program_id else None
     term = db.session.get(AcademicTerm, cls.term_id) if cls else None
 
+    latest_qr = (
+        StudentQRIdentifier.query.filter_by(student_id=student.id)
+        .order_by(StudentQRIdentifier.id.desc())
+        .first()
+    )
+    if not latest_qr:
+        qr_status = "none"
+    elif latest_qr.revoked_at is None:
+        qr_status = "active"
+    else:
+        qr_status = "revoked"
+
     return {
         "id": student.id,
         "userId": user.id,
@@ -144,6 +158,7 @@ def serialize_student(student: Student, enrollment: StudentEnrollment | None = N
         "phone": user.phone,
         "status": "active" if user.is_active else "inactive",
         "isActive": user.is_active,
+        "qrStatus": qr_status,
         "classId": cls.id if cls else None,
         "className": cls.name if cls else None,
         "section": cls.section if cls else None,
@@ -234,6 +249,7 @@ def register_student(payload: dict, actor_user_id: int) -> dict:
         status="active",
     )
     db.session.add(enrollment)
+    issue_student_qr(student.id, actor_user_id=actor_user_id, commit=False)
     record_audit_log(
         actor_user_id=actor_user_id,
         action="student.registered",

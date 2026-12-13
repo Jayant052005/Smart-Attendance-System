@@ -46,15 +46,15 @@
 
 ## Phase 4: QR Identity Generation
 
-- [ ] Reuse or update student_qr_identifiers.
-- [ ] Implement secure credential generation.
-- [ ] Generate credentials during student registration.
-- [ ] Store credential hashes.
-- [ ] Implement student-owned QR retrieval.
-- [ ] Implement QR revocation.
-- [ ] Implement QR rotation.
-- [ ] Backfill QR identities for existing students.
-- [ ] Test duplicate prevention.
+- [x] Reuse or update student_qr_identifiers.
+- [x] Implement secure credential generation.
+- [x] Generate credentials during student registration.
+- [x] Store credential hashes.
+- [x] Implement student-owned QR retrieval.
+- [x] Implement QR revocation.
+- [x] Implement QR rotation.
+- [x] Backfill QR identities for existing students.
+- [x] Test duplicate prevention.
 
 ## Phase 5: Academic Setup & Teacher Assignments
 

@@ -44,4 +44,15 @@ def create_app(config_name: str | None = None) -> Flask:
     app.register_blueprint(api_v1_bp)
     register_error_handlers(app)
 
+    @app.cli.command("backfill-qr")
+    def backfill_qr_command():
+        """Idempotently issue QR credentials for students missing QR records."""
+        from app.qr.services import backfill_missing_student_qrs
+
+        summary = backfill_missing_student_qrs()
+        print(
+            f"Backfill complete: issued={summary['issuedCount']}, "
+            f"skipped={summary['skippedCount']}, total={summary['totalStudents']}"
+        )
+
     return app

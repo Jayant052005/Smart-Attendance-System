@@ -16,6 +16,7 @@ def _as_bool(value: str | None, default: bool = False) -> bool:
 
 class BaseConfig:
     SECRET_KEY = os.getenv("SECRET_KEY", "dev-insecure-secret-change-me")
+    QR_HMAC_SECRET = os.getenv("QR_HMAC_SECRET") or SECRET_KEY
     SQLALCHEMY_DATABASE_URI = os.getenv(
         "DATABASE_URL",
         f"sqlite:///{(BASE_DIR / 'instance' / 'smart_attendance_dev.db').as_posix()}",
