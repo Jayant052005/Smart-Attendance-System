@@ -1,0 +1,153 @@
+# Modify Existing QR Code Attendance System
+
+I want you to modify the existing QR Code Attendance System in my Smart College Attendance Management System.
+
+**IMPORTANT:** Do not create a new project or rebuild the existing application. Analyze the existing frontend, backend, database schema, authentication system, and attendance functionality first. Modify only the necessary parts while preserving all existing features and UI design.
+
+## 1. Remove the Previous QR Workflow
+
+Remove the previous attendance workflow in which:
+- The teacher starts attendance and generates a temporary QR code.
+- The student scans the teacher's QR code.
+- Attendance is marked through student-side QR scanning.
+
+Remove the related UI, frontend logic, API calls, and backend functionality if they are no longer required.
+
+## 2. Backend Generates Unique Student QR Codes
+
+Implement a new system in which:
+
+- Whenever the Super Admin registers a student, the backend automatically generates a unique QR code for that student.
+- Every student must have a unique QR identity.
+- Store the QR identifier securely in the database.
+- Do not store sensitive personal information directly inside the QR code.
+- QR codes should be associated with the student's unique database ID.
+- Existing students should also receive QR codes through a secure migration or generation process.
+- Avoid generating duplicate QR identities.
+
+## 3. Student Portal – My QR Code
+
+Add a section called **My QR Code** to the Student Portal.
+
+Requirements:
+- Display the student's personal QR code.
+- Display the student's name, roll number, department, semester, and section.
+- Allow students to enlarge their QR code for easy scanning.
+- Allow students to download their QR code.
+- Students must only be able to view their own QR code.
+- Students must not be able to change or generate another student's QR code.
+
+## 4. Teacher Portal – Scan Student QR
+
+Modify the Teacher Portal.
+
+Add a button called **Scan Student QR**.
+
+Workflow:
+1. Teacher logs into the Teacher Portal.
+2. Teacher selects an assigned department, semester, section, and subject.
+3. Teacher starts an attendance session.
+4. Teacher clicks Scan Student QR.
+5. The camera opens.
+6. Teacher scans each student's personal QR code.
+7. Backend verifies the scanned student.
+8. Attendance is automatically marked Present.
+
+The teacher should be able to scan multiple students continuously without reopening the camera after every scan.
+
+## 5. Backend Verification
+
+Whenever a teacher scans a student's QR code, the backend must verify:
+
+- QR code exists and is valid.
+- Student account is active.
+- Student belongs to the selected class.
+- Teacher is authorized to access that class.
+- Attendance session is active.
+- Student has not already been marked Present in that session.
+
+If verification succeeds, save attendance.
+
+If verification fails, display a clear error message.
+
+Examples:
+- Invalid QR Code.
+- Student belongs to another class.
+- Attendance session is closed.
+- Attendance already marked.
+- Teacher is not authorized.
+
+All verification must happen on the backend. Never rely only on frontend validation.
+
+## 6. Attendance Dashboard
+
+Update the Teacher Dashboard with:
+
+- Total students in the selected class.
+- Number of students marked Present.
+- Number of students not yet scanned.
+- Live attendance percentage.
+- Student name and roll number after successful scanning.
+- Clear indication of successful and unsuccessful scans.
+
+Prevent duplicate attendance records for the same student and session.
+
+## 7. Database Changes
+
+Inspect the existing SQL database before making changes.
+
+Reuse existing student, class, teacher, subject, and attendance tables wherever possible.
+
+Add or modify fields and tables only when necessary.
+
+Ensure:
+- Every student has a unique QR identifier.
+- Attendance records reference the correct student and attendance session.
+- Duplicate attendance is prevented through database constraints.
+- Existing attendance history is preserved.
+
+## 8. Security and Authorization
+
+- Use authenticated teacher accounts.
+- Enforce teacher-to-class assignment permissions on every relevant backend endpoint.
+- Never trust class IDs supplied by the frontend without authorization checks.
+- Students cannot mark their own attendance by calling an API directly.
+- Only authorized teachers can submit attendance scans.
+- Use secure QR identifiers that cannot easily be guessed or forged.
+- Validate every QR scan against an active attendance session.
+
+## 9. Final Expected Workflow
+
+Super Admin registers student
+→ Backend automatically generates unique student QR code
+→ Student opens Student Portal
+→ Student displays personal QR code
+→ Teacher selects assigned class
+→ Teacher starts attendance session
+→ Teacher scans student QR codes
+→ Backend verifies student and permissions
+→ Attendance is automatically saved
+→ Teacher views live attendance report.
+
+## 10. Final Instructions
+
+Before coding:
+1. Inspect the existing project structure.
+2. Identify the old QR generation and scanning implementation.
+3. Identify the existing database tables and API endpoints.
+4. Prepare a list of required changes.
+
+Then implement the new workflow completely.
+
+Do not break existing login, role-based access, student management, teacher class assignments, attendance reports, or Super Admin functionality.
+
+After implementation:
+- Test the complete workflow.
+- Test invalid QR codes.
+- Test duplicate scans.
+- Test students from different classes.
+- Test teacher authorization.
+- Test expired or closed attendance sessions.
+- Fix any errors introduced by the changes.
+
+**The final implementation must use student-generated identity QR codes from the backend and teacher-side QR scanning. Do not retain the old student-side scanning workflow.**
