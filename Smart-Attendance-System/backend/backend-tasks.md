@@ -3,35 +3,46 @@
 
 ## Phase 1: Existing Project Inspection
 
-- [ ] Inspect current Flask application.
-- [ ] Inspect PostgreSQL database.
-- [ ] Inspect SQLAlchemy models.
-- [ ] Inspect Flask routes and blueprints.
-- [ ] Inspect authentication and authorization.
-- [ ] Inspect current attendance implementation.
-- [ ] Locate the old QR workflow.
-- [ ] Identify existing QR identifier storage.
-- [ ] Prepare a migration plan.
+- [x] Inspect current Flask application.
+- [x] Inspect PostgreSQL database.
+- [x] Inspect SQLAlchemy models.
+- [x] Inspect Flask routes and blueprints.
+- [x] Inspect authentication and authorization.
+- [x] Inspect current attendance implementation.
+- [x] Locate the old QR workflow.
+- [x] Identify existing QR identifier storage.
+- [x] Prepare a migration plan.
+
+## Phase 1B: Flask Foundation & Database Setup
+
+- [x] Create Flask application factory and configuration.
+- [x] Configure SQLAlchemy and Flask-Migrate.
+- [x] Add `/api/v1` blueprints, centralized error handlers, and logging.
+- [x] Add `.env.example` without real secrets.
+- [x] Implement core SQLAlchemy models (`users`, `departments`, `programs`, `academic_terms`, `classes`, `students`, `teachers`, `subjects`, `student_enrollments`, `teacher_assignments`, `timetable_entries`, `holidays`, `timetable_exceptions`, `class_sessions`, `attendance_records`, `student_qr_identifiers`, `audit_logs`, `notifications`).
+- [x] Add database constraints, indexes, and initial migration.
 
 ## Phase 2: Authentication and Authorization
 
-- [ ] Verify login implementation.
-- [ ] Verify secure password hashing.
-- [ ] Verify role-based access.
-- [ ] Add or correct teacher assignment authorization.
-- [ ] Add student ownership checks.
-- [ ] Add administrator permissions.
-- [ ] Test unauthorized requests.
+- [x] Verify login, logout, and current-user (`/auth/me`) implementation.
+- [x] Verify secure password hashing and session lifecycle.
+- [x] Implement CSRF protection for cookie-authenticated writes.
+- [x] Verify role-based access and record-level permission checks.
+- [x] Add or correct teacher assignment authorization.
+- [x] Add student ownership checks.
+- [x] Add administrator permissions.
+- [x] Implement login throttling and safe error responses.
+- [x] Test unauthorized requests.
 
 ## Phase 3: Student Management
 
-- [ ] Implement student registration.
-- [ ] Implement automatic academic classification.
-- [ ] Implement student search and filters.
-- [ ] Implement student editing.
-- [ ] Implement student deactivation.
-- [ ] Implement student transfer.
-- [ ] Preserve historical enrollment records.
+- [x] Implement student registration.
+- [x] Implement automatic academic classification.
+- [x] Implement student search and filters.
+- [x] Implement student editing.
+- [x] Implement student deactivation.
+- [x] Implement student transfer.
+- [x] Preserve historical enrollment records.
 
 ## Phase 4: QR Identity Generation
 
@@ -45,8 +56,10 @@
 - [ ] Backfill QR identities for existing students.
 - [ ] Test duplicate prevention.
 
-## Phase 5: Teacher Assignments
+## Phase 5: Academic Setup & Teacher Assignments
 
+- [ ] Implement department, program, semester/term, class, batch, and subject management.
+- [ ] Implement timetable, holiday, and schedule exception management with conflict validation.
 - [ ] Implement teacher registration.
 - [ ] Implement class assignments.
 - [ ] Implement subject assignments.
@@ -56,6 +69,7 @@
 ## Phase 6: Attendance Sessions
 
 - [ ] Reuse existing class_sessions.
+- [ ] Generate class sessions from timetable applying `Asia/Kolkata` timezone, weekends, holidays, and exceptions (preventing duplicates).
 - [ ] Implement session creation.
 - [ ] Validate teacher assignment.
 - [ ] Implement session activation.
@@ -84,16 +98,19 @@
 - [ ] Prevent duplicate records.
 - [ ] Maintain correction history.
 
-## Phase 9: Reports
+## Phase 9: Reports & Notifications
 
-- [ ] Student attendance report.
+- [ ] Student daily/monthly/subject/semester attendance reports.
 - [ ] Subject-wise report.
 - [ ] Class-wise report.
 - [ ] Teacher-wise report.
+- [ ] Admin overview analytics.
 - [ ] Monthly report.
 - [ ] Semester report.
+- [ ] Confirm attendance denominator and unmarked-student policy.
 - [ ] Excel export.
 - [ ] PDF export.
+- [ ] Implement in-app notifications (`/api/v1/notifications`).
 
 ## Phase 10: Audit and Security
 
@@ -104,9 +121,11 @@
 - [ ] Verify HTTPS deployment requirements.
 - [ ] Test authorization bypass attempts.
 
-## Phase 11: Final Verification
+## Phase 11: Final Verification & Release
 
-- [ ] Run database migrations.
+- [ ] Verify clean database migrations.
+- [ ] Add pagination and filtering across list endpoints.
+- [ ] Publish/verify API contract alignment with frontend.
 - [ ] Run unit tests.
 - [ ] Run integration tests.
 - [ ] Test all user roles.
@@ -114,4 +133,5 @@
 - [ ] Test manual attendance.
 - [ ] Test reporting.
 - [ ] Verify historical data.
+- [ ] Document backup/restore and disable debug mode for production.
 - [ ] Update documentation.

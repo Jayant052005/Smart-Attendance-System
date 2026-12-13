@@ -1,0 +1,8 @@
+{
+  "extraPaths": [
+    "Smart-Attendance-System/backend"
+  ],
+  "venvPath": "Smart-Attendance-System/backend",
+  "venv": ".venv",
+  "pythonVersion": "3.14"
+}
