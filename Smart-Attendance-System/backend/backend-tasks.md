@@ -1,74 +1,117 @@
+
 # Backend Implementation Tasks
 
-## Phase 1 --- Foundation
+## Phase 1: Existing Project Inspection
 
--   [ ] Create Flask application factory and configuration.
--   [ ] Configure SQLAlchemy and Flask-Migrate.
--   [ ] Add API blueprints, error handlers and logging.
--   [ ] Add `.env.example` without real secrets.
+- [ ] Inspect current Flask application.
+- [ ] Inspect PostgreSQL database.
+- [ ] Inspect SQLAlchemy models.
+- [ ] Inspect Flask routes and blueprints.
+- [ ] Inspect authentication and authorization.
+- [ ] Inspect current attendance implementation.
+- [ ] Locate the old QR workflow.
+- [ ] Identify existing QR identifier storage.
+- [ ] Prepare a migration plan.
 
-## Phase 2 --- Database
+## Phase 2: Authentication and Authorization
 
--   [ ] Implement users and roles.
--   [ ] Implement departments, programs, terms and classes.
--   [ ] Implement student and teacher profiles.
--   [ ] Implement subjects, enrollments and teacher assignments.
--   [ ] Implement timetable, holidays and exceptions.
--   [ ] Implement class sessions and attendance records.
--   [ ] Implement QR identifiers, audit logs and notifications.
--   [ ] Add constraints, indexes and first migration.
+- [ ] Verify login implementation.
+- [ ] Verify secure password hashing.
+- [ ] Verify role-based access.
+- [ ] Add or correct teacher assignment authorization.
+- [ ] Add student ownership checks.
+- [ ] Add administrator permissions.
+- [ ] Test unauthorized requests.
 
-## Phase 3 --- Authentication and authorization
+## Phase 3: Student Management
 
--   [ ] Login, logout and current-user endpoints.
--   [ ] Secure password hashing and session lifecycle.
--   [ ] CSRF protection for cookie-authenticated writes.
--   [ ] Role and record-level permission checks.
--   [ ] Login throttling and safe error responses.
+- [ ] Implement student registration.
+- [ ] Implement automatic academic classification.
+- [ ] Implement student search and filters.
+- [ ] Implement student editing.
+- [ ] Implement student deactivation.
+- [ ] Implement student transfer.
+- [ ] Preserve historical enrollment records.
 
-## Phase 4 --- Academic APIs
+## Phase 4: QR Identity Generation
 
--   [ ] Student and teacher CRUD/deactivation.
--   [ ] Class, batch, subject and term management.
--   [ ] Student enrollment management.
--   [ ] Teacher assignment management.
--   [ ] Timetable, holiday and exception management.
--   [ ] Validate academic relationships and schedule conflicts.
+- [ ] Reuse or update student_qr_identifiers.
+- [ ] Implement secure credential generation.
+- [ ] Generate credentials during student registration.
+- [ ] Store credential hashes.
+- [ ] Implement student-owned QR retrieval.
+- [ ] Implement QR revocation.
+- [ ] Implement QR rotation.
+- [ ] Backfill QR identities for existing students.
+- [ ] Test duplicate prevention.
 
-## Phase 5 --- Attendance
+## Phase 5: Teacher Assignments
 
--   [ ] Generate class sessions from timetable.
--   [ ] Apply timezone, weekends, holidays and exceptions.
--   [ ] Prevent duplicate session generation.
--   [ ] Assigned-session and roster endpoints.
--   [ ] Manual attendance service.
--   [ ] QR issuance, hashing, revocation and resolution.
--   [ ] Enrollment and teacher-assignment validation.
--   [ ] Duplicate attendance prevention.
--   [ ] Session submission/finalization.
--   [ ] Not-conducted workflow.
--   [ ] Correction workflow and audit trail.
+- [ ] Implement teacher registration.
+- [ ] Implement class assignments.
+- [ ] Implement subject assignments.
+- [ ] Implement assigned-class listing.
+- [ ] Enforce assignment checks in every relevant endpoint.
 
-## Phase 6 --- Reports
+## Phase 6: Attendance Sessions
 
--   [ ] Student daily/monthly/subject/semester reports.
--   [ ] Class-, subject- and teacher-wise reports.
--   [ ] Admin overview analytics.
--   [ ] Confirm denominator and unmarked policy.
--   [ ] Excel/PDF export endpoints.
--   [ ] In-app notifications.
+- [ ] Reuse existing class_sessions.
+- [ ] Implement session creation.
+- [ ] Validate teacher assignment.
+- [ ] Implement session activation.
+- [ ] Implement session closure.
+- [ ] Implement cancelled/not-conducted status.
+- [ ] Preserve session history.
 
-## Phase 7 --- Integration and release
+## Phase 7: QR Attendance
 
--   [ ] Publish API contract to frontend team.
--   [ ] Add pagination and filtering.
--   [ ] Complete unit/integration/security tests.
--   [ ] Verify clean database migrations.
--   [ ] Document backup/restore.
--   [ ] Configure production secrets, HTTPS and logging.
--   [ ] Disable debug mode and review privacy.
+- [ ] Remove old teacher-generated QR attendance workflow.
+- [ ] Implement student QR scanning endpoint.
+- [ ] Resolve QR credential to student.
+- [ ] Verify student status.
+- [ ] Verify class membership.
+- [ ] Verify teacher authorization.
+- [ ] Verify active session.
+- [ ] Prevent duplicate scans.
+- [ ] Save attendance transactionally.
+- [ ] Return safe student display information.
 
-## Suggested priority
+## Phase 8: Manual Attendance
 
-Database/authentication → academic setup → timetable/session generation
-→ attendance → dashboards/reports → audit, exports and hardening.
+- [ ] Implement class roster endpoint.
+- [ ] Implement manual attendance submission.
+- [ ] Validate attendance status.
+- [ ] Prevent duplicate records.
+- [ ] Maintain correction history.
+
+## Phase 9: Reports
+
+- [ ] Student attendance report.
+- [ ] Subject-wise report.
+- [ ] Class-wise report.
+- [ ] Teacher-wise report.
+- [ ] Monthly report.
+- [ ] Semester report.
+- [ ] Excel export.
+- [ ] PDF export.
+
+## Phase 10: Audit and Security
+
+- [ ] Implement audit logs.
+- [ ] Implement rate limiting.
+- [ ] Add safe error handling.
+- [ ] Protect QR credentials.
+- [ ] Verify HTTPS deployment requirements.
+- [ ] Test authorization bypass attempts.
+
+## Phase 11: Final Verification
+
+- [ ] Run database migrations.
+- [ ] Run unit tests.
+- [ ] Run integration tests.
+- [ ] Test all user roles.
+- [ ] Test QR attendance.
+- [ ] Test manual attendance.
+- [ ] Test reporting.
+- [ ] Verify historical data.
+- [ ] Update documentation.

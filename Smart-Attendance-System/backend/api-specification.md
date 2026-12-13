@@ -1,155 +1,232 @@
-# Backend REST API Specification
 
-## Conventions
+# Backend API Specification
 
--   Base path: `/api/v1`
--   JSON request/response unless downloading a report.
--   HTTPS outside local development.
--   Secure server-side session/cookie strategy agreed with frontend
-    team.
--   Enforce role and record-level permissions on every protected
-    endpoint.
--   Use ISO 8601 timestamps and institution-local academic dates
-    (`Asia/Kolkata` initially).
+Base path: /api
 
-## Response examples
+All endpoints must use the application's established authentication and response conventions.
 
-Success:
+## 1. Authentication
 
-``` json
-{"data": {}, "message": "Request completed"}
-```
+POST /auth/login
 
-List:
+POST /auth/logout
 
-``` json
-{"data": [], "pagination": {"page": 1, "per_page": 20, "total": 0}}
-```
+GET /auth/me
 
-Error:
+GET /auth/session
 
-``` json
-{"error": {"code": "VALIDATION_ERROR", "message": "Please correct the fields", "details": {}}}
-```
+Requirements:
+- Verify password hashes.
+- Establish authenticated sessions.
+- Return the authenticated user's role.
+- Reject inactive accounts.
+- Protect logout and session operations appropriately.
 
-Use suitable status codes: 200, 201, 204, 400, 401, 403, 404, 409, 422
-and 500.
+## 2. Student APIs
 
-## Authentication
+POST /admin/students
 
-  Method   Endpoint                  Purpose
-  -------- ------------------------- -------------------------------
-  POST     `/auth/login`             Authenticate
-  POST     `/auth/logout`            End session
-  GET      `/auth/me`                Current safe profile and role
-  POST     `/auth/change-password`   Change own password
+Creates a student.
 
-Never return password hashes. Rate-limit login and use generic
-credential failure messages.
+Backend responsibilities:
+- Validate student details.
+- Create user account where required.
+- Create student profile.
+- Assign the student to the appropriate class.
+- Generate the student's QR identity.
+- Commit related changes safely.
 
-## Student
+GET /admin/students
 
-  Method   Endpoint                            Purpose
-  -------- ----------------------------------- -----------------------------------
-  GET      `/students/me`                      Own profile
-  GET      `/students/me/timetable`            Own timetable
-  GET      `/students/me/attendance`           Own attendance records
-  GET      `/students/me/attendance/summary`   Own summary
-  GET      `/students/me/reports`              Own reports
-  GET      `/students/me/qr`                   Own QR representation, if enabled
+Returns students to authorized administrators.
 
-Student identity comes from the authenticated session, not a
-client-supplied student ID. Suggested filters: `from`, `to`, `month`,
-`term_id`, `subject_id`, `page`, `per_page`.
+Supports:
+- Search.
+- Department filter.
+- Program filter.
+- Semester filter.
+- Section filter.
+- Academic session filter.
+- Pagination.
 
-## Teacher
+GET /admin/students/{student_id}
 
-  ------------------------------------------------------------------------------------------------------
-  Method                  Endpoint                                               Purpose
-  ----------------------- ------------------------------------------------------ -----------------------
-  GET                     `/teachers/me`                                         Own profile
+GET /admin/students/{student_id}/enrollments
 
-  GET                     `/teachers/me/timetable`                               Assigned timetable
+PUT /admin/students/{student_id}
 
-  GET                     `/teachers/me/sessions/today`                          Today's assigned
-                                                                                 sessions
+PATCH /admin/students/{student_id}/status
 
-  GET                     `/sessions/{id}`                                       Authorized session
-                                                                                 detail
+POST /admin/students/{student_id}/transfer
 
-  GET                     `/sessions/{id}/roster`                                Enrolled roster
+Student transfer must preserve historical enrollments and attendance.
 
-  POST                    `/sessions/{id}/attendance/scan`                       Resolve QR and mark
-                                                                                 present
+## 3. Student QR APIs
 
-  PUT                     `/sessions/{id}/attendance/{student_id}`               Manual status
+GET /student/me/qr
 
-  POST                    `/sessions/{id}/attendance/submit`                     Submit/finalize
+Returns the authenticated student's own QR representation.
 
-  POST                    `/sessions/{id}/not-conducted`                         Record reason
+Example:
 
-  POST                    `/sessions/{id}/attendance/{student_id}/corrections`   Correct with reason
-  ------------------------------------------------------------------------------------------------------
+{
+  "status": "active",
+  "qrCode": "data:image/png;base64,..."
+}
 
-QR request example:
+The endpoint must never accept an arbitrary student ID from the student as a way to retrieve another student's QR code.
 
-``` json
-{"qr_identifier": "opaque-random-value"}
-```
+POST /admin/students/{student_id}/qr/rotate
 
-Not-conducted request:
+Revokes the previous credential and creates a replacement.
 
-``` json
-{"reason": "College event"}
-```
+Must be restricted to authorized administrators and recorded in audit history.
 
-Manual status request:
+## 4. Teacher APIs
 
-``` json
-{"status": "present", "note": ""}
-```
+POST /admin/teachers
 
-Resolve QR server-side; do not trust a student ID supplied by the
-browser.
+GET /admin/teachers
 
-## Admin
+GET /admin/teachers/{teacher_id}
 
-  Method         Endpoint                            Purpose
-  -------------- ----------------------------------- ---------------------
-  GET/POST       `/admin/students`                   List/create
-  GET/PATCH      `/admin/students/{id}`              Read/update
-  POST           `/admin/students/{id}/deactivate`   Deactivate
-  GET/POST       `/admin/teachers`                   List/create
-  GET/PATCH      `/admin/teachers/{id}`              Read/update
-  GET/POST       `/admin/classes`                    List/create
-  GET/PATCH      `/admin/classes/{id}`               Read/update
-  GET/POST       `/admin/subjects`                   List/create
-  GET/POST       `/admin/terms`                      List/create
-  GET/POST       `/admin/assignments`                Teacher assignments
-  GET/POST       `/admin/timetable`                  Timetable entries
-  PATCH/DELETE   `/admin/timetable/{id}`             Update/deactivate
-  GET/POST       `/admin/holidays`                   Holidays
-  GET/POST       `/admin/timetable-exceptions`       Schedule exceptions
+PUT /admin/teachers/{teacher_id}
 
-All writes require admin authorization and server-side validation.
+POST /admin/teachers/{teacher_id}/assignments
 
-## Reports, audit and notifications
+GET /teacher/me/assignments
 
--   `GET /reports/admin/overview`
--   `GET /reports/classes/{class_id}`
--   `GET /reports/subjects/{subject_id}`
--   `GET /reports/teachers/{teacher_id}`
--   `GET /reports/students/{student_id}` (admin permission required)
--   `GET /reports/export`
--   `GET /notifications`
--   `PATCH /notifications/{id}/read`
--   `GET /admin/audit-logs`
+GET /teacher/classes
 
-## Required business rules
+All teacher class lists must be restricted to active assignments.
 
-Verify teacher assignment and student enrollment. Prevent duplicate
-session/student records. Require a reason for not-conducted sessions.
-Exclude cancelled/not-conducted sessions from absence calculations.
-Record correction history. Use database transactions. This is a proposed
-contract; agree exact fields, authentication, CSRF, pagination and
-errors with the frontend team before implementation.
+## 5. Attendance Session APIs
+
+POST /teacher/attendance-sessions
+
+Starts an attendance session.
+
+Example request:
+
+{
+  "classId": "class_id",
+  "subjectId": "subject_id"
+}
+
+The backend must verify:
+- Teacher authentication.
+- Teacher class assignment.
+- Teacher subject assignment where applicable.
+- Valid class and academic session.
+- No conflicting session according to institutional policy.
+
+GET /teacher/attendance-sessions/{session_id}
+
+POST /teacher/attendance-sessions/{session_id}/close
+
+GET /teacher/attendance-sessions/{session_id}/summary
+
+## 6. QR Scan API
+
+POST /teacher/attendance-sessions/{session_id}/scans
+
+Example request:
+
+{
+  "qrCredential": "opaque-random-credential"
+}
+
+Do not accept studentId, teacherId or classId as authoritative identity information in the scan payload.
+
+Backend must:
+1. Authenticate teacher.
+2. Load attendance session.
+3. Verify session is active.
+4. Verify teacher assignment.
+5. Resolve QR credential.
+6. Verify credential is active.
+7. Verify student is active.
+8. Verify student enrollment in session class.
+9. Check duplicate attendance.
+10. Insert attendance record transactionally.
+
+Example success:
+
+{
+  "status": "success",
+  "attendanceStatus": "PRESENT",
+  "student": {
+    "name": "Rahul Kumar",
+    "rollNumber": "101"
+  },
+  "recordedAt": "2026-12-13T10:30:00Z"
+}
+
+Example duplicate:
+
+{
+  "code": "ATTENDANCE_ALREADY_RECORDED",
+  "message": "Attendance already recorded for this session."
+}
+
+## 7. Manual Attendance APIs
+
+GET /teacher/attendance-sessions/{session_id}/roster
+
+PUT /teacher/attendance-sessions/{session_id}/manual-attendance
+
+Manual attendance must follow the same teacher authorization and session validation rules as QR attendance.
+
+## 8. Class Not Conducted
+
+POST /teacher/attendance-sessions/{session_id}/not-conducted
+
+Requires a reason.
+
+A not-conducted session must not be counted as student absence.
+
+## 9. Reports
+
+GET /student/me/attendance
+
+GET /student/me/attendance/summary
+
+GET /teacher/classes/{class_id}/attendance
+
+GET /admin/reports/attendance
+
+GET /admin/reports/students
+
+GET /admin/reports/classes
+
+Teacher reports must always be restricted to assigned classes.
+
+## 10. HTTP Status Codes
+
+200 - Successful request
+
+201 - Resource created
+
+400 - Invalid request
+
+401 - Authentication required
+
+403 - Permission denied
+
+404 - Resource not found
+
+409 - Duplicate or conflicting operation
+
+422 - Business validation failure
+
+500 - Unexpected server error
+
+## 11. API Rules
+
+- Validate all request data.
+- Use consistent JSON responses.
+- Enforce authorization on the backend.
+- Use database transactions for related operations.
+- Never expose passwords or raw QR credentials.
+- Add pagination to large lists.
+- Avoid returning unnecessary personal information.

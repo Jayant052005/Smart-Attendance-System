@@ -1,59 +1,102 @@
-# Backend Development Rules
 
-## Security
+# Backend Rules and Development Standards
 
--   Store password hashes only; never plaintext passwords.
--   Use secure session cookies, HTTPS, appropriate cookie flags and CSRF
-    protection where applicable.
--   Enforce role and record-level authorization on every protected
-    endpoint.
--   Students access only their own records; teachers only assigned
-    sessions; admin access is server-checked.
--   Never return password hashes or secrets.
--   Rate-limit login and sensitive operations.
+## 1. General Rules
 
-## Database
+- Follow modular Flask architecture.
+- Keep business logic out of route handlers where practical.
+- Use SQLAlchemy models and services.
+- Use Flask-Migrate for schema changes.
+- Keep configuration separate from source code.
+- Use environment variables for secrets.
+- Never commit passwords or API keys.
 
--   Use PostgreSQL, SQLAlchemy and versioned migrations.
--   Use foreign keys, unique/check constraints, indexes and
-    transactions.
--   Prevent duplicate attendance with `UNIQUE(session_id, student_id)`.
--   Prevent duplicate sessions with
-    `UNIQUE(timetable_entry_id, session_date)`.
--   Avoid casual hard deletion of academic/attendance history; prefer
-    deactivation where appropriate.
--   Use parameterized ORM/query operations; never concatenate untrusted
-    SQL.
--   Define backup and restore procedures.
+## 2. Authentication Rules
 
-## Attendance
+- Passwords must be hashed.
+- Never store plain-text passwords.
+- Reject inactive accounts.
+- Protect private endpoints.
+- Implement logout and session invalidation.
+- Do not trust a role supplied by the frontend.
 
--   Attendance belongs to a class-session occurrence.
--   Verify teacher assignment and student enrollment before recording.
--   QR and manual flows use the same service validation.
--   Duplicate scans must not create duplicate records.
--   Not-conducted requires a reason and is excluded from
-    absence/denominator calculations.
--   Corrections record old/new values, actor, timestamp and reason.
--   Confirm treatment of unmarked students before final report
-    calculations.
--   Do not hardcode an unapproved attendance window.
+## 3. Authorization Rules
 
-## Scheduling and QR
+Super Admin:
+- Manage institutional records.
+- Manage students and teachers.
+- Manage assignments.
+- View authorized institution-wide reports.
 
--   Initial timezone: `Asia/Kolkata`; use timezone-aware timestamps.
--   Skip Saturday/Sunday by default and apply configured
-    holidays/exceptions.
--   QR payload contains only opaque random identifier/signed token.
--   Support revocation; do not log raw QR secrets.
+Teacher:
+- Access assigned classes only.
+- Access assigned subjects only.
+- Start and close authorized sessions.
+- Scan student QR codes only in authorized sessions.
+- View only permitted class attendance.
 
-## API and operations
+Student:
+- View their own profile.
+- View their own QR code.
+- View their own attendance.
+- Cannot submit attendance through the student portal.
 
--   Version endpoints under `/api/v1`.
--   Return consistent errors and correct HTTP status codes.
--   Paginate large lists and validate filters.
--   Do not expose stack traces or SQL details.
--   Keep secrets in environment variables/secret manager; commit only
-    `.env.example`.
--   Disable debug mode in production; deploy behind HTTPS.
--   Review authorization and data exposure in every change.
+## 4. QR Rules
+
+- Generate QR credentials on the backend.
+- Use secure random values.
+- Never use roll numbers as QR secrets.
+- Never encode private student details.
+- Do not expose raw credentials in logs.
+- Revoke compromised credentials.
+- Do not allow students to choose their own QR credential.
+
+## 5. Attendance Rules
+
+- Attendance must reference a class session.
+- Only active sessions accept scans.
+- Teacher assignment must be verified.
+- Student class membership must be verified.
+- Duplicate attendance is prohibited.
+- Database constraints must enforce uniqueness.
+- Attendance changes must be auditable.
+
+## 6. Academic Rules
+
+- Student classification must use valid academic relationships.
+- Class and section assignments must be validated.
+- Teacher assignments must reference valid classes and subjects.
+- Historical enrollment records must be retained.
+- Academic session changes must not silently alter old attendance.
+
+## 7. Transaction Rules
+
+Use database transactions for:
+- Student creation and QR generation.
+- Student transfer.
+- Attendance recording.
+- QR credential rotation.
+- Attendance correction.
+
+Rollback the transaction if a critical operation fails.
+
+## 8. Reporting Rules
+
+- Reports must use authoritative database data.
+- Cancelled sessions must not count as absences.
+- Not-conducted sessions must not count as absences.
+- Teacher reports must enforce assignment permissions.
+- Student reports must be limited to the authenticated student.
+
+## 9. Audit Rules
+
+Record:
+- Student creation and updates.
+- Student transfers.
+- Teacher assignment changes.
+- QR generation and rotation.
+- Attendance session creation and closure.
+- Attendance corrections.
+- Class cancellation.
+
+Never log passwords, session secrets or raw QR credentials.

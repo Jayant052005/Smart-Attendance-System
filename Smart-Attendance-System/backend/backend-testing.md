@@ -1,94 +1,109 @@
-# Backend Testing Plan
 
-## Environment
+# Backend Testing Strategy
 
-Use a dedicated PostgreSQL test database, isolated student/teacher/admin
-accounts, representative timetable data and controlled test dates. Never
-run destructive tests against production. Include `Asia/Kolkata`
-timezone cases.
+## 1. Authentication Tests
 
-## Authentication
+- [ ] Valid login succeeds.
+- [ ] Invalid password is rejected.
+- [ ] Inactive user cannot log in.
+- [ ] Logout invalidates the session.
+- [ ] Protected routes reject unauthenticated requests.
+- [ ] Role restrictions are enforced.
 
--   [ ] Valid login succeeds; invalid login returns generic failure.
--   [ ] Inactive account is rejected.
--   [ ] Logout invalidates session; expired session is rejected.
--   [ ] Password hashes are never returned.
--   [ ] Rate limiting and CSRF protections work.
+## 2. Student Management Tests
 
-## Authorization
+- [ ] Super Admin can register students.
+- [ ] Invalid student data is rejected.
+- [ ] Duplicate roll numbers are handled according to institutional rules.
+- [ ] Student classification is correct.
+- [ ] Student transfer preserves historical enrollment.
+- [ ] Student deactivation preserves attendance history.
 
--   [ ] Anonymous requests cannot access protected endpoints.
--   [ ] Student cannot access admin endpoints or another student's
-    records.
--   [ ] Teacher cannot manage an unassigned session.
--   [ ] Client-supplied IDs cannot bypass ownership checks.
--   [ ] Admin-only writes reject other roles.
+## 3. QR Generation Tests
 
-## Database integrity
+- [ ] New student receives a QR identity.
+- [ ] Different students receive different credentials.
+- [ ] QR credential is not predictable.
+- [ ] Raw credential is not stored in logs.
+- [ ] QR payload contains no personal details.
+- [ ] Existing students receive credentials through migration.
+- [ ] Repeated migration does not create duplicates.
+- [ ] Revoked QR credentials cannot be used.
+- [ ] QR rotation invalidates the old credential.
 
--   [ ] Duplicate email/student ID/employee ID is rejected.
--   [ ] Invalid foreign keys and unsupported statuses are rejected.
--   [ ] Invalid time ranges are rejected.
--   [ ] Duplicate session/date is rejected.
--   [ ] Duplicate student/session attendance is rejected.
--   [ ] Not-conducted session requires a reason.
--   [ ] Migrations succeed from an empty database.
+## 4. Student Portal Tests
 
-## Scheduling
+- [ ] Student can retrieve their own QR code.
+- [ ] Student cannot retrieve another student's QR code.
+- [ ] Student cannot submit attendance directly.
+- [ ] Student can view only personal attendance records.
 
--   [ ] Applicable timetable sessions are generated.
--   [ ] Weekends and configured holidays are skipped by default.
--   [ ] Authorized exceptions are applied.
--   [ ] Repeated generation does not duplicate sessions.
--   [ ] Local session date and timezone conversion are correct.
--   [ ] Approved timetable conflict policy is enforced.
+## 5. Teacher Authorization Tests
 
-## Attendance and QR
+- [ ] Teacher sees assigned classes only.
+- [ ] Teacher can start an assigned class session.
+- [ ] Teacher cannot start an unassigned class session.
+- [ ] Teacher cannot view another teacher's attendance.
+- [ ] Changing a frontend class ID does not bypass permissions.
+- [ ] Unauthorized requests return 403 or an appropriate non-disclosing response.
 
--   [ ] Assigned teacher can load roster; unassigned teacher is
-    rejected.
--   [ ] Only actively enrolled students can be marked.
--   [ ] QR and manual methods use the same validation.
--   [ ] Duplicate scan and concurrent duplicate requests do not create
-    duplicate rows.
--   [ ] Failed transaction leaves no partial state.
--   [ ] Not-conducted reason is required and session is excluded from
-    denominator.
--   [ ] Correction stores old/new value, actor, timestamp and reason.
--   [ ] Unknown/revoked QR identifiers are rejected.
--   [ ] QR payload does not contain personal data and raw values are not
-    logged.
+## 6. QR Attendance Tests
 
-## Reports
+- [ ] Valid QR scan marks student Present.
+- [ ] Invalid QR is rejected.
+- [ ] Unknown QR is rejected.
+- [ ] Revoked QR is rejected.
+- [ ] Inactive student is rejected.
+- [ ] Wrong-class student is rejected.
+- [ ] Unauthorized teacher scan is rejected.
+- [ ] Closed session rejects scans.
+- [ ] Duplicate scan is rejected or reported as already recorded.
+- [ ] Concurrent duplicate scans create only one record.
 
--   [ ] Student report returns only the authenticated student's data.
--   [ ] Date, subject and term filters work.
--   [ ] Cancelled/not-conducted sessions are excluded from denominator.
--   [ ] Unmarked records follow the approved policy.
--   [ ] Totals reconcile with underlying records.
--   [ ] Exports match filtered report data and require authorization.
+## 7. Manual Attendance Tests
 
-## Audit and operations
+- [ ] Teacher can retrieve authorized roster.
+- [ ] Teacher can mark attendance manually.
+- [ ] Invalid status is rejected.
+- [ ] Duplicate record is prevented.
+- [ ] Corrections require a reason.
+- [ ] Correction history is retained.
 
--   [ ] Important changes create audit records.
--   [ ] Audit entries contain actor, action, entity, timestamp and
-    reason where required.
--   [ ] Errors do not expose stack traces, SQL details or secrets.
--   [ ] Transaction rollback works.
--   [ ] Pagination and common query indexes are checked.
--   [ ] Backup can be restored.
--   [ ] Production debug mode is disabled.
+## 8. Session Tests
 
-## Acceptance
+- [ ] Session can be started by an authorized teacher.
+- [ ] Session can be closed.
+- [ ] Closed session rejects new attendance.
+- [ ] Cancelled session is not treated as absence.
+- [ ] Not-conducted session requires a reason.
+- [ ] Session is associated with correct class, subject and teacher.
 
-Backend is ready for frontend integration when authentication,
-authorization, academic management, scheduling, QR/manual attendance,
-cancellation, reports and audit tests pass; migrations work cleanly; and
-the API contract is stable.
+## 9. Reporting Tests
 
-## Severity
+- [ ] Student report contains only personal records.
+- [ ] Teacher report contains only assigned classes.
+- [ ] Admin report can aggregate authorized institutional data.
+- [ ] Cancelled sessions are excluded from absence calculations.
+- [ ] Report totals match database records.
+- [ ] Exported reports contain correct data.
 
-Critical: unauthorized data exposure/modification, false attendance
-confirmation or data loss. High: core workflow failure or materially
-wrong reports. Medium: validation/filtering defects with workaround.
-Low: non-blocking messages or minor consistency defects.
+## 10. Data Integrity Tests
+
+- [ ] Foreign keys work.
+- [ ] Unique constraints work.
+- [ ] Transactions roll back on failure.
+- [ ] Attendance history survives QR rotation.
+- [ ] Attendance history survives student transfer.
+- [ ] No duplicate attendance exists for a student/session.
+
+## 11. Acceptance Criteria
+
+The backend is accepted only when:
+- QR generation is automatic.
+- Student QR retrieval is private.
+- Teacher-side scanning works.
+- Teacher class-wise authorization is enforced.
+- Attendance is recorded exactly once.
+- Manual attendance remains available.
+- Historical attendance is preserved.
+- Existing portal functionality remains operational.
