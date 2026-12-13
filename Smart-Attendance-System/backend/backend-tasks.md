@@ -58,13 +58,13 @@
 
 ## Phase 5: Academic Setup & Teacher Assignments
 
-- [ ] Implement department, program, semester/term, class, batch, and subject management.
-- [ ] Implement timetable, holiday, and schedule exception management with conflict validation.
-- [ ] Implement teacher registration.
-- [ ] Implement class assignments.
-- [ ] Implement subject assignments.
-- [ ] Implement assigned-class listing.
-- [ ] Enforce assignment checks in every relevant endpoint.
+- [x] Implement department, program, semester/term, class, batch, and subject management.
+- [x] Implement timetable, holiday, and schedule exception management with conflict validation.
+- [x] Implement teacher registration.
+- [x] Implement class assignments.
+- [x] Implement subject assignments.
+- [x] Implement assigned-class listing.
+- [x] Enforce assignment checks in every relevant endpoint.
 
 ## Phase 6: Attendance Sessions
 
