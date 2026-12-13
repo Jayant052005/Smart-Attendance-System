@@ -1,6 +1,7 @@
-﻿"""User authentication model."""
+"""User authentication model."""
 
 from datetime import datetime, timezone
+from typing import Any
 from flask_login import UserMixin
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -20,7 +21,7 @@ class User(UserMixin, BaseModel):
     role = db.Column(db.String(20), nullable=False)
     full_name = db.Column(db.String(160), nullable=False)
     phone = db.Column(db.String(30))
-    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    is_active: Any = db.Column(db.Boolean, nullable=False, default=True)
     last_login_at = db.Column(db.DateTime(timezone=True))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=_utcnow)
     updated_at = db.Column(

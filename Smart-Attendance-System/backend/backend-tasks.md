@@ -36,13 +36,13 @@
 
 ## Phase 3: Student Management
 
-- [ ] Implement student registration.
-- [ ] Implement automatic academic classification.
-- [ ] Implement student search and filters.
-- [ ] Implement student editing.
-- [ ] Implement student deactivation.
-- [ ] Implement student transfer.
-- [ ] Preserve historical enrollment records.
+- [x] Implement student registration.
+- [x] Implement automatic academic classification.
+- [x] Implement student search and filters.
+- [x] Implement student editing.
+- [x] Implement student deactivation.
+- [x] Implement student transfer.
+- [x] Preserve historical enrollment records.
 
 ## Phase 4: QR Identity Generation
 

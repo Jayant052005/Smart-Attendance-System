@@ -8,9 +8,11 @@ from app.security.authz import (
     require_student_ownership,
     require_teacher_class_access,
 )
+from app.students import admin_students_bp
 
 api_v1_bp = Blueprint("api_v1", __name__, url_prefix="/api/v1")
 api_v1_bp.register_blueprint(auth_bp)
+api_v1_bp.register_blueprint(admin_students_bp)
 
 
 @api_v1_bp.get("/health")
