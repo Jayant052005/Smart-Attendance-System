@@ -1,4 +1,4 @@
-﻿"""Student and Teacher profile models."""
+"""Student and Teacher profile models."""
 
 from datetime import datetime, timezone
 from app.extensions import BaseModel, PK_TYPE, db

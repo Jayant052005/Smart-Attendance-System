@@ -1,5 +1,6 @@
 """Teacher CRUD, class/subject assignments, and strictly scoped teacher views."""
 
+from collections.abc import Mapping
 from datetime import date
 from typing import Any
 from sqlalchemy import func, or_
@@ -7,7 +8,7 @@ from sqlalchemy import func, or_
 from app.academics.services import serialize_class
 from app.errors import ApiError
 from app.extensions import db
-from app.models.academic import AcademicClass, AcademicTerm, Department, Program, Subject
+from app.models.academic import AcademicClass, AcademicTerm, Department, Subject
 from app.models.enrollment import StudentEnrollment, TeacherAssignment
 from app.models.profiles import Student, Teacher
 from app.models.timetable import TimetableEntry
@@ -167,7 +168,7 @@ def register_teacher(payload: dict, actor_user_id: int) -> dict:
     return serialize_teacher(teacher)
 
 
-def list_teachers(filters: dict) -> dict:
+def list_teachers(filters: Mapping[str, Any]) -> dict:
     q_text = str(filters.get("q") or "").strip().lower()
     dept_id = _parse_int(filters.get("departmentId"), "departmentId")
     status = str(filters.get("status") or "").strip().lower()
@@ -376,7 +377,7 @@ def create_teacher_assignment(
     return serialize_assignment(asn)
 
 
-def list_assignments(filters: dict) -> list[dict]:
+def list_assignments(filters: Mapping[str, Any]) -> list[dict]:
     teacher_id = _parse_int(filters.get("teacherId"), "teacherId")
     class_id = _parse_int(filters.get("classId"), "classId")
     subject_id = _parse_int(filters.get("subjectId"), "subjectId")
@@ -512,6 +513,8 @@ def get_assigned_class_student_detail(class_id: int, student_id: int) -> dict:
             code="NOT_FOUND",
         )
     student = db.session.get(Student, student_id)
+    if not student:
+        raise ApiError("Student not found.", status_code=404, code="NOT_FOUND")
     return {
         "classInfo": serialize_class(cls),
         "student": serialize_student(student, enrollment),

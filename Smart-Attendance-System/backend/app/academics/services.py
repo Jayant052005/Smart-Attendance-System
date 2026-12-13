@@ -145,12 +145,10 @@ def save_department(dept_id: int | None, payload: dict, actor_user_id: int) -> d
     if not name:
         raise ApiError("Department name is required.", status_code=422, code="VALIDATION_ERROR", field_errors={"name": "Department name is required."})
 
-    dup_q = Department.query.filter(
-        or_(
-            func.lower(Department.name) == name.lower(),
-            func.lower(Department.code) == code.lower() if code else False,
-        )
-    )
+    dup_filters = [func.lower(Department.name) == name.lower()]
+    if code:
+        dup_filters.append(func.lower(Department.code) == code.lower())
+    dup_q = Department.query.filter(or_(*dup_filters))
     if dept_id is not None:
         dup_q = dup_q.filter(Department.id != dept_id)
     if dup_q.first():

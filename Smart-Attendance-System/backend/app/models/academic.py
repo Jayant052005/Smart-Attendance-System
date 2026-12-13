@@ -1,4 +1,4 @@
-﻿"""Academic structure models: departments, programs, terms, classes, subjects."""
+"""Academic structure models: departments, programs, terms, classes, subjects."""
 
 from datetime import datetime, timezone
 from app.extensions import BaseModel, PK_TYPE, db

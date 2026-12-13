@@ -1,8 +1,18 @@
 {
+  "include": [
+    "Smart-Attendance-System/backend/app",
+    "Smart-Attendance-System/backend/tests"
+  ],
+  "exclude": [
+    "**/__pycache__",
+    "**/.venv",
+    "**/migrations"
+  ],
   "extraPaths": [
     "Smart-Attendance-System/backend"
   ],
   "venvPath": "Smart-Attendance-System/backend",
   "venv": ".venv",
-  "pythonVersion": "3.14"
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "off"
 }

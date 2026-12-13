@@ -1,4 +1,4 @@
-﻿"""Class session, attendance record, and correction history models."""
+"""Class session, attendance record, and correction history models."""
 
 from datetime import datetime, timezone
 from app.extensions import BaseModel, PK_TYPE, db

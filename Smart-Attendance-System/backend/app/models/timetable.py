@@ -1,4 +1,4 @@
-﻿"""Timetable, holiday, and schedule exception models."""
+"""Timetable, holiday, and schedule exception models."""
 
 from datetime import datetime, timezone
 from app.extensions import BaseModel, PK_TYPE, db

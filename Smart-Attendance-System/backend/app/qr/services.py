@@ -9,6 +9,7 @@ import uuid
 
 from flask import current_app
 import qrcode
+from qrcode.constants import ERROR_CORRECT_M
 
 from app.errors import ApiError
 from app.extensions import db
@@ -60,7 +61,7 @@ def render_qr_data_uri(raw_credential: str) -> str:
     """Renders a PNG QR code as a base64 data URI."""
     qr = qrcode.QRCode(
         version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        error_correction=ERROR_CORRECT_M,
         box_size=8,
         border=2,
     )

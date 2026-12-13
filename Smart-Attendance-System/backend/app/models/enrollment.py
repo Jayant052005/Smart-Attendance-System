@@ -1,4 +1,4 @@
-﻿"""Student enrollment and teacher assignment models."""
+"""Student enrollment and teacher assignment models."""
 
 from datetime import date
 from app.extensions import BaseModel, PK_TYPE, db

@@ -1,5 +1,6 @@
 """Timetable, holiday, and schedule exception services with conflict validation."""
 
+from collections.abc import Mapping
 from datetime import date, time
 from typing import Any
 from sqlalchemy import func
@@ -202,7 +203,7 @@ def _check_timetable_conflicts(
             )
 
 
-def list_timetable_entries(filters: dict) -> list[dict]:
+def list_timetable_entries(filters: Mapping[str, Any]) -> list[dict]:
     class_id = _parse_int(filters.get("classId"), "classId")
     teacher_id = _parse_int(filters.get("teacherId"), "teacherId")
     day = filters.get("dayOfWeek") or filters.get("day")

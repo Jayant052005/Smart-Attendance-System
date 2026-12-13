@@ -1,6 +1,5 @@
 """Tests for Phase 5: Academic Setup, Teacher Registration, Assignments, Timetable & Holidays."""
 
-from datetime import date
 import pytest
 
 from app import create_app
