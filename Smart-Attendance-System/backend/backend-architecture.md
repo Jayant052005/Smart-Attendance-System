@@ -1,88 +1,181 @@
+
 # Backend Architecture
 
-## Scope
+## 1. Architecture Overview
 
-Backend for the Smart College Attendance Management System: Student,
-Teacher and Super Admin portals backed by one centralized PostgreSQL
-database. This is backend planning, not a claim that the system is
-already implemented.
+The backend follows a modular Flask REST API architecture.
 
-## Technology
+The application uses PostgreSQL as its centralized database and SQLAlchemy as its ORM.
 
--   Python and Flask for the REST API.
--   PostgreSQL for relational storage.
--   SQLAlchemy for ORM and transactions.
--   Flask-Migrate/Alembic for versioned schema changes.
--   Flask-Login or secure server-side sessions for authentication.
--   Werkzeug password hashing.
--   `qrcode` and Pillow for QR image generation.
--   openpyxl and ReportLab for Excel/PDF exports.
+The backend is responsible for all business logic, authentication, authorization, data validation, QR generation and attendance processing.
 
-## Suggested structure
+## 2. Main Backend Modules
 
-``` text
-backend/
-  app/
-    __init__.py
-    config.py
-    extensions.py
-    models/
-    routes/
-    services/
-    schemas/
-    utils/
-  migrations/
-  tests/
-  .env.example
-  requirements.txt
-  run.py
-```
+### Authentication Module
+Responsibilities:
+- User login and logout.
+- Password verification.
+- Session management.
+- Role verification.
+- Account activation and deactivation.
 
-## Layers
+### Student Management Module
+Responsibilities:
+- Student registration.
+- Student profile management.
+- Automatic class classification.
+- Student activation and deactivation.
+- Student transfers.
+- QR identity generation.
 
-1.  Routes: parse requests, validate request shape, call services,
-    return HTTP responses.
-2.  Services: attendance workflow, session generation, QR resolution,
-    reporting and audit logic.
-3.  Models: SQLAlchemy entities and database relationships.
-4.  Schemas: request validation and response serialization.
-5.  Configuration: environment-specific settings and extension
-    initialization.
+### Teacher Management Module
+Responsibilities:
+- Teacher registration.
+- Teacher profile management.
+- Teacher-to-class assignment.
+- Teacher-to-subject assignment.
 
-## Core modules
+### Academic Management Module
+Responsibilities:
+- Department management.
+- Course and programme management.
+- Semester management.
+- Section and class management.
+- Academic session management.
+- Subject management.
+- Student enrollment.
 
-Authentication; students; teachers;
-departments/programs/classes/subjects/terms; enrollments and teacher
-assignments; timetable and holidays; class sessions; QR identifiers;
-attendance; reports/exports; audit logs; notifications.
+### Timetable Module
+Responsibilities:
+- Weekly timetable.
+- Teacher schedules.
+- Class schedules.
+- Holidays.
+- Schedule exceptions.
+- Cancelled classes.
 
-## Attendance flow
+### QR Attendance Module
+Responsibilities:
+- Generate student QR credentials.
+- Retrieve authenticated student's QR code.
+- Validate scanned QR credentials.
+- Verify class membership.
+- Verify teacher permissions.
+- Record attendance.
 
-Authenticate teacher → load assigned session → verify assignment and
-session eligibility → resolve QR or accept manual student selection →
-verify active enrollment → insert attendance in a transaction → record
-audit event when required → return server-confirmed result.
+### Manual Attendance Module
+Responsibilities:
+- Display student roster.
+- Allow authorized teachers to record attendance manually.
+- Validate attendance statuses.
+- Save attendance records.
+- Maintain correction history.
 
-## Scheduling
+### Reporting Module
+Responsibilities:
+- Student-wise reports.
+- Class-wise reports.
+- Subject-wise reports.
+- Teacher-wise reports.
+- Monthly attendance reports.
+- Semester attendance reports.
+- PDF and Excel exports.
 
-Use `Asia/Kolkata` initially. Skip Saturday and Sunday by default, apply
-configured holidays and timetable exceptions, and create one session per
-timetable entry/date. Prevent duplicate session creation with a unique
-database constraint. Attendance windows must be configurable and
-confirmed by the institution.
+### Audit Module
+Responsibilities:
+- Track administrative changes.
+- Track attendance corrections.
+- Track QR credential rotation.
+- Track attendance session creation and closure.
+- Record security-relevant events.
 
-## Authorization
+## 3. Suggested Project Structure
 
-Students access only their own data. Teachers manage only assigned
-sessions and enrolled rosters. Admins manage institutional data
-according to permissions. Enforce authorization in every protected API;
-hiding frontend controls is not security.
+smart-college-backend/
+│
+├── app/
+│   ├── __init__.py
+│   ├── config.py
+│   ├── extensions.py
+│   │
+│   ├── models/
+│   │   ├── user.py
+│   │   ├── student.py
+│   │   ├── teacher.py
+│   │   ├── academic.py
+│   │   ├── enrollment.py
+│   │   ├── assignment.py
+│   │   ├── timetable.py
+│   │   ├── attendance.py
+│   │   ├── qr_identifier.py
+│   │   └── audit_log.py
+│   │
+│   ├── auth/
+│   ├── students/
+│   ├── teachers/
+│   ├── academics/
+│   ├── timetable/
+│   ├── attendance/
+│   ├── reports/
+│   ├── admin/
+│   └── audit/
+│
+├── migrations/
+├── tests/
+├── requirements.txt
+├── .env.example
+├── run.py
+└── README.md
 
-## Configuration
+This is a suggested organization. Adapt it to the existing repository instead of duplicating modules.
 
-Read database URLs, Flask secret keys and other credentials from
-environment variables or a secret manager. Never commit real secrets.
-Use HTTPS in deployment and disable Flask debug mode in production.
+## 4. Request Lifecycle
 
-See `database-schema.md`, `database_schema.sql` and
-`api-specification.md`.
+1. Client sends an HTTP request.
+2. Flask receives the request.
+3. Authentication middleware identifies the user.
+4. Role and resource authorization are checked.
+5. Request data is validated.
+6. Business service executes the operation.
+7. SQLAlchemy accesses PostgreSQL.
+8. Database transaction commits or rolls back.
+9. API returns a consistent response.
+
+## 5. Configuration
+
+Use environment variables for:
+- Database connection.
+- Secret key.
+- Session configuration.
+- Deployment environment.
+- Institution timezone.
+- Allowed origins.
+
+Never commit actual passwords, database credentials or secret keys.
+
+## 6. Database
+
+PostgreSQL is the authoritative data store.
+
+Use:
+- Foreign keys.
+- Unique constraints.
+- Check constraints.
+- Transactions.
+- Indexes.
+- Database migrations.
+
+## 7. Error Handling
+
+Use centralized error handlers.
+
+Expected categories:
+- Validation errors.
+- Authentication errors.
+- Authorization errors.
+- Missing resources.
+- Duplicate records.
+- Database errors.
+- Unexpected server errors.
+
+Do not expose database credentials, SQL statements or internal stack traces in production responses.
