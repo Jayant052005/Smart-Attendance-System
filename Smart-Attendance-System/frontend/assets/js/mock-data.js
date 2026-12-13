@@ -210,10 +210,50 @@ export const MOCK_TEACHER_DATA = {
     { value: "CS401L", label: "CS401L — DSA Lab" },
     { value: "CS602", label: "CS602 — Compiler Design" }
   ],
+  assignedClassIds: ["CS-A", "CS-B", "CS6-A"],
   classes: [
-    { value: "CS-A", label: "B.Tech CS • Sem 4 • Batch CS-A" },
-    { value: "CS-B", label: "B.Tech CS • Sem 4 • Batch CS-B" },
-    { value: "CS6-A", label: "B.Tech CS • Sem 6 • Batch CS6-A" }
+    {
+      value: "CS-A",
+      id: "CS-A",
+      label: "B.Tech CSE • Semester 4 • Section A",
+      className: "B.Tech CSE • Semester 4 • Section A",
+      department: "Computer Science",
+      programme: "B.Tech CSE",
+      semester: "sem-4",
+      semesterLabel: "Semester 4",
+      section: "Section A",
+      academicSession: "2026-27",
+      subjectCode: "CS401 / CS401L",
+      subject: "Data Structures & Algorithms"
+    },
+    {
+      value: "CS-B",
+      id: "CS-B",
+      label: "B.Tech CSE • Semester 4 • Section B",
+      className: "B.Tech CSE • Semester 4 • Section B",
+      department: "Computer Science",
+      programme: "B.Tech CSE",
+      semester: "sem-4",
+      semesterLabel: "Semester 4",
+      section: "Section B",
+      academicSession: "2026-27",
+      subjectCode: "CS401",
+      subject: "Data Structures & Algorithms"
+    },
+    {
+      value: "CS6-A",
+      id: "CS6-A",
+      label: "B.Tech CSE • Semester 6 • Section A",
+      className: "B.Tech CSE • Semester 6 • Section A",
+      department: "Computer Science",
+      programme: "B.Tech CSE",
+      semester: "sem-6",
+      semesterLabel: "Semester 6",
+      section: "Section A",
+      academicSession: "2026-27",
+      subjectCode: "CS602",
+      subject: "Compiler Design"
+    }
   ],
   assignedSessions: [
     {
@@ -429,18 +469,31 @@ export const MOCK_ADMIN_DATA = {
       status: "present"
     }
   ],
+  departments: [
+    "Computer Science",
+    "Information Technology",
+    "Electronics",
+    "Mathematics"
+  ],
+  programmes: [
+    "B.Tech CSE",
+    "B.Tech IT",
+    "B.Tech ECE"
+  ],
+  sections: ["Section A", "Section B", "Section C"],
+  academicSessions: ["2026-27", "2025-26", "2024-25"],
   students: [
-    { id: "STU-2026-001", rollNumber: "CS24-001", name: "Aarav Sharma", email: "aarav.sharma@smartcollege.edu", classId: "CS-A", status: "Active" },
-    { id: "STU-2026-002", rollNumber: "CS24-002", name: "Aditi Verma", email: "aditi.verma@smartcollege.edu", classId: "CS-A", status: "Active" },
-    { id: "STU-2026-003", rollNumber: "CS24-003", name: "Bhavesh Patel", email: "bhavesh.patel@smartcollege.edu", classId: "CS-A", status: "Active" },
-    { id: "STU-2026-004", rollNumber: "CS24-004", name: "Charvi Nair", email: "charvi.nair@smartcollege.edu", classId: "CS-A", status: "Active" },
-    { id: "STU-2026-101", rollNumber: "CS24-101", name: "Manav Gupta", email: "manav.gupta@smartcollege.edu", classId: "CS-B", status: "Active" },
-    { id: "STU-2026-102", rollNumber: "CS24-102", name: "Nandini Reddy", email: "nandini.reddy@smartcollege.edu", classId: "CS-B", status: "Active" },
-    { id: "STU-2026-103", rollNumber: "CS24-103", name: "Omkar Joshi", email: "omkar.joshi@smartcollege.edu", classId: "CS-B", status: "Active" },
-    { id: "STU-2025-001", rollNumber: "CS23-001", name: "Anirudh Sen", email: "anirudh.sen@smartcollege.edu", classId: "CS6-A", status: "Active" },
-    { id: "STU-2025-002", rollNumber: "CS23-002", name: "Diya Bose", email: "diya.bose@smartcollege.edu", classId: "CS6-A", status: "Active" },
-    { id: "STU-2026-201", rollNumber: "EC24-001", name: "Rhea Kapoor", email: "rhea.kapoor@smartcollege.edu", classId: "EC-A", status: "Active" },
-    { id: "STU-2026-202", rollNumber: "EC24-002", name: "Siddharth Rao", email: "siddharth.rao@smartcollege.edu", classId: "EC-A", status: "Inactive" }
+    { id: "STU-2026-001", rollNumber: "CS24-001", name: "Aarav Sharma", email: "aarav.sharma@smartcollege.edu", phone: "+91 98765 43210", department: "Computer Science", program: "B.Tech CSE", semester: "sem-4", semesterLabel: "Semester 4", section: "Section A", classId: "CS-A", academicSession: "2026-27", admissionDate: "2024-08-01", status: "Active" },
+    { id: "STU-2026-002", rollNumber: "CS24-002", name: "Aditi Verma", email: "aditi.verma@smartcollege.edu", phone: "+91 98765 43211", department: "Computer Science", program: "B.Tech CSE", semester: "sem-4", semesterLabel: "Semester 4", section: "Section A", classId: "CS-A", academicSession: "2026-27", admissionDate: "2024-08-01", status: "Active" },
+    { id: "STU-2026-003", rollNumber: "CS24-003", name: "Bhavesh Patel", email: "bhavesh.patel@smartcollege.edu", phone: "+91 98765 43212", department: "Computer Science", program: "B.Tech CSE", semester: "sem-4", semesterLabel: "Semester 4", section: "Section A", classId: "CS-A", academicSession: "2026-27", admissionDate: "2024-08-01", status: "Active" },
+    { id: "STU-2026-004", rollNumber: "CS24-004", name: "Charvi Nair", email: "charvi.nair@smartcollege.edu", phone: "+91 98765 43213", department: "Computer Science", program: "B.Tech CSE", semester: "sem-4", semesterLabel: "Semester 4", section: "Section A", classId: "CS-A", academicSession: "2026-27", admissionDate: "2024-08-02", status: "Active" },
+    { id: "STU-2026-101", rollNumber: "CS24-101", name: "Manav Gupta", email: "manav.gupta@smartcollege.edu", phone: "+91 98765 43214", department: "Computer Science", program: "B.Tech CSE", semester: "sem-4", semesterLabel: "Semester 4", section: "Section B", classId: "CS-B", academicSession: "2026-27", admissionDate: "2024-08-01", status: "Active" },
+    { id: "STU-2026-102", rollNumber: "CS24-102", name: "Nandini Reddy", email: "nandini.reddy@smartcollege.edu", phone: "+91 98765 43215", department: "Computer Science", program: "B.Tech CSE", semester: "sem-4", semesterLabel: "Semester 4", section: "Section B", classId: "CS-B", academicSession: "2026-27", admissionDate: "2024-08-02", status: "Active" },
+    { id: "STU-2026-103", rollNumber: "CS24-103", name: "Omkar Joshi", email: "omkar.joshi@smartcollege.edu", phone: "+91 98765 43216", department: "Computer Science", program: "B.Tech CSE", semester: "sem-4", semesterLabel: "Semester 4", section: "Section B", classId: "CS-B", academicSession: "2026-27", admissionDate: "2024-08-03", status: "Active" },
+    { id: "STU-2025-001", rollNumber: "CS23-001", name: "Anirudh Sen", email: "anirudh.sen@smartcollege.edu", phone: "+91 98765 43217", department: "Computer Science", program: "B.Tech CSE", semester: "sem-6", semesterLabel: "Semester 6", section: "Section A", classId: "CS6-A", academicSession: "2026-27", admissionDate: "2023-08-01", status: "Active" },
+    { id: "STU-2025-002", rollNumber: "CS23-002", name: "Diya Bose", email: "diya.bose@smartcollege.edu", phone: "+91 98765 43218", department: "Computer Science", program: "B.Tech CSE", semester: "sem-6", semesterLabel: "Semester 6", section: "Section A", classId: "CS6-A", academicSession: "2026-27", admissionDate: "2023-08-01", status: "Active" },
+    { id: "STU-2026-201", rollNumber: "EC24-001", name: "Rhea Kapoor", email: "rhea.kapoor@smartcollege.edu", phone: "+91 98765 43219", department: "Electronics", program: "B.Tech ECE", semester: "sem-4", semesterLabel: "Semester 4", section: "Section A", classId: "EC-A", academicSession: "2026-27", admissionDate: "2024-08-01", status: "Active" },
+    { id: "STU-2026-202", rollNumber: "EC24-002", name: "Siddharth Rao", email: "siddharth.rao@smartcollege.edu", phone: "+91 98765 43220", department: "Electronics", program: "B.Tech ECE", semester: "sem-4", semesterLabel: "Semester 4", section: "Section A", classId: "EC-A", academicSession: "2026-27", admissionDate: "2024-08-03", status: "Inactive" }
   ],
   teachers: [
     { id: "TCH-2026-014", employeeCode: "FAC-CS-014", name: "Prof. Meera Nair", email: "meera.nair@smartcollege.edu", department: "Computer Science", designation: "Associate Professor", status: "Active" },
@@ -451,17 +504,19 @@ export const MOCK_ADMIN_DATA = {
     { id: "TCH-2025-002", employeeCode: "FAC-EC-002", name: "Prof. Neha Deshmukh", email: "neha.deshmukh@smartcollege.edu", department: "Electronics", designation: "Assistant Professor", status: "Inactive" }
   ],
   classes: [
-    { id: "CS-A", programme: "B.Tech Computer Science", semester: "sem-4", semesterLabel: "Semester 4", batch: "CS-A", capacity: 60, status: "Active" },
-    { id: "CS-B", programme: "B.Tech Computer Science", semester: "sem-4", semesterLabel: "Semester 4", batch: "CS-B", capacity: 60, status: "Active" },
-    { id: "CS6-A", programme: "B.Tech Computer Science", semester: "sem-6", semesterLabel: "Semester 6", batch: "CS6-A", capacity: 55, status: "Active" },
-    { id: "EC-A", programme: "B.Tech Electronics", semester: "sem-4", semesterLabel: "Semester 4", batch: "EC-A", capacity: 50, status: "Active" },
-    { id: "CS2-B", programme: "B.Tech Computer Science", semester: "sem-2", semesterLabel: "Semester 2", batch: "CS2-B", capacity: 60, status: "Inactive" }
+    { id: "CS-A", className: "B.Tech CSE • Semester 4 • Section A", department: "Computer Science", programme: "B.Tech CSE", semester: "sem-4", semesterLabel: "Semester 4", section: "Section A", batch: "CS-A", academicSession: "2026-27", capacity: 60, status: "Active" },
+    { id: "CS-B", className: "B.Tech CSE • Semester 4 • Section B", department: "Computer Science", programme: "B.Tech CSE", semester: "sem-4", semesterLabel: "Semester 4", section: "Section B", batch: "CS-B", academicSession: "2026-27", capacity: 60, status: "Active" },
+    { id: "CS6-A", className: "B.Tech CSE • Semester 6 • Section A", department: "Computer Science", programme: "B.Tech CSE", semester: "sem-6", semesterLabel: "Semester 6", section: "Section A", batch: "CS6-A", academicSession: "2026-27", capacity: 55, status: "Active" },
+    { id: "EC-A", className: "B.Tech ECE • Semester 4 • Section A", department: "Electronics", programme: "B.Tech ECE", semester: "sem-4", semesterLabel: "Semester 4", section: "Section A", batch: "EC-A", academicSession: "2026-27", capacity: 50, status: "Active" },
+    { id: "CS2-B", className: "B.Tech CSE • Semester 2 • Section B", department: "Computer Science", programme: "B.Tech CSE", semester: "sem-2", semesterLabel: "Semester 2", section: "Section B", batch: "CS2-B", academicSession: "2026-27", capacity: 60, status: "Inactive" }
   ],
   semesters: [
-    { id: "sem-4", code: "SEM-4", name: "Semester 4", academicYear: "2026-27", status: "Active" },
-    { id: "sem-6", code: "SEM-6", name: "Semester 6", academicYear: "2026-27", status: "Active" },
+    { id: "sem-1", code: "SEM-1", name: "Semester 1", academicYear: "2026-27", status: "Active" },
     { id: "sem-2", code: "SEM-2", name: "Semester 2", academicYear: "2026-27", status: "Active" },
-    { id: "sem-3", code: "SEM-3", name: "Semester 3", academicYear: "2025-26", status: "Inactive" }
+    { id: "sem-3", code: "SEM-3", name: "Semester 3", academicYear: "2026-27", status: "Active" },
+    { id: "sem-4", code: "SEM-4", name: "Semester 4", academicYear: "2026-27", status: "Active" },
+    { id: "sem-5", code: "SEM-5", name: "Semester 5", academicYear: "2026-27", status: "Active" },
+    { id: "sem-6", code: "SEM-6", name: "Semester 6", academicYear: "2026-27", status: "Active" }
   ],
   subjects: [
     { id: "SUB-CS401", code: "CS401", name: "Data Structures & Algorithms", semester: "sem-4", credits: 4, status: "Active" },

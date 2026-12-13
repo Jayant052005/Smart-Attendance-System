@@ -5,7 +5,7 @@
  */
 
 import { APP_CONFIG } from "./config.js";
-import { apiDownloadFile, apiRequest, buildQueryString } from "./api.js";
+import { ApiError, apiDownloadFile, apiRequest, buildQueryString } from "./api.js";
 
 let cachedMockModule = null;
 
@@ -221,9 +221,89 @@ export async function submitAttendanceCorrection(sessionId, payload) {
 export async function getTeacherClassRosters() {
   if (APP_CONFIG.useMockData) {
     const { MOCK_TEACHER_DATA } = await getMockModule();
-    return { classes: MOCK_TEACHER_DATA.classes, rosters: MOCK_TEACHER_DATA.rosters };
+    const assignedIds = new Set(MOCK_TEACHER_DATA.assignedClassIds || []);
+    const authorizedClasses = (MOCK_TEACHER_DATA.classes || [])
+      .filter((c) => assignedIds.has(c.value))
+      .map((c) => {
+        const students = MOCK_TEACHER_DATA.rosters?.[c.value] || [];
+        const classReports = (MOCK_TEACHER_DATA.reportRecords || []).filter(
+          (r) => r.classId === c.value && r.sessionState === "Conducted"
+        );
+        const avgAttendance = classReports.length
+          ? Math.round(classReports.reduce((sum, r) => sum + (r.percentage || 0), 0) / classReports.length)
+          : null;
+        return {
+          ...c,
+          totalStudents: students.length,
+          conductedSessions: classReports.length,
+          avgAttendance
+        };
+      });
+
+    const authorizedRosters = {};
+    authorizedClasses.forEach((c) => {
+      authorizedRosters[c.value] = MOCK_TEACHER_DATA.rosters?.[c.value] || [];
+    });
+
+    return { classes: authorizedClasses, rosters: authorizedRosters };
   }
-  return apiRequest("/teacher/classes/rosters", { method: "GET" });
+  return apiRequest("/teachers/me/classes", { method: "GET" });
+}
+
+export async function getTeacherClassStudents(classId) {
+  if (APP_CONFIG.useMockData) {
+    const { MOCK_TEACHER_DATA } = await getMockModule();
+    const assignedIds = MOCK_TEACHER_DATA.assignedClassIds || [];
+    if (!assignedIds.includes(classId)) {
+      throw new ApiError("Access denied. You are not authorized to view students in this class.", 403);
+    }
+    const cls = MOCK_TEACHER_DATA.classes.find((c) => c.value === classId);
+    return { classInfo: cls || null, students: MOCK_TEACHER_DATA.rosters?.[classId] || [] };
+  }
+  return apiRequest(`/teachers/me/classes/${encodeURIComponent(classId)}/students`, { method: "GET" });
+}
+
+export async function getTeacherStudentDetail(classId, studentId) {
+  if (APP_CONFIG.useMockData) {
+    const { MOCK_TEACHER_DATA, MOCK_ADMIN_DATA } = await getMockModule();
+    const assignedIds = MOCK_TEACHER_DATA.assignedClassIds || [];
+    if (!assignedIds.includes(classId)) {
+      throw new ApiError("Access denied. You are not authorized to view student records for this class.", 403);
+    }
+    const cls = MOCK_TEACHER_DATA.classes.find((c) => c.value === classId);
+    const rosterEntry = (MOCK_TEACHER_DATA.rosters?.[classId] || []).find((s) => s.id === studentId);
+    if (!rosterEntry) {
+      throw new ApiError("Student record not found in this assigned class.", 404);
+    }
+    const adminStudent = (MOCK_ADMIN_DATA.students || []).find((s) => s.id === studentId) || {};
+    const classReports = (MOCK_TEACHER_DATA.reportRecords || [])
+      .filter((r) => r.classId === classId)
+      .map((r) => ({
+        date: r.date,
+        subjectCode: r.subjectCode,
+        subject: r.subject,
+        sessionState: r.sessionState,
+        status: r.sessionState === "Not Conducted" ? "not-conducted" : rosterEntry.status
+      }));
+
+    return {
+      classInfo: cls,
+      student: {
+        ...rosterEntry,
+        email: adminStudent.email || `${rosterEntry.rollNumber.toLowerCase()}@smartcollege.edu`,
+        phone: adminStudent.phone || "On institutional file",
+        department: cls?.department || "Computer Science",
+        programme: cls?.programme || "B.Tech CSE",
+        semesterLabel: cls?.semesterLabel || "Semester 4",
+        section: cls?.section || "Section A"
+      },
+      attendanceHistory: classReports
+    };
+  }
+  return apiRequest(
+    `/teachers/me/classes/${encodeURIComponent(classId)}/students/${encodeURIComponent(studentId)}`,
+    { method: "GET" }
+  );
 }
 
 export async function getTeacherReports(filters = {}) {
@@ -299,12 +379,46 @@ export async function getAdminDashboard(range = "7d") {
   return apiRequest(`/admin/dashboard${buildQueryString({ range })}`, { method: "GET" });
 }
 
-export async function getAdminStudents() {
+export async function getAdminStudents(filters = {}) {
   if (APP_CONFIG.useMockData) {
     const { MOCK_ADMIN_DATA } = await getMockModule();
-    return { items: MOCK_ADMIN_DATA.students, classes: MOCK_ADMIN_DATA.classes };
+    return {
+      items: MOCK_ADMIN_DATA.students,
+      classes: MOCK_ADMIN_DATA.classes,
+      semesters: MOCK_ADMIN_DATA.semesters,
+      departments: MOCK_ADMIN_DATA.departments || [],
+      programmes: MOCK_ADMIN_DATA.programmes || [],
+      sections: MOCK_ADMIN_DATA.sections || [],
+      academicSessions: MOCK_ADMIN_DATA.academicSessions || []
+    };
   }
-  return apiRequest("/admin/students", { method: "GET" });
+  return apiRequest(`/admin/students${buildQueryString(filters)}`, { method: "GET" });
+}
+
+export async function exportAdminStudents(filters = {}, previewRows = []) {
+  if (APP_CONFIG.useMockData) {
+    downloadLocalCsv(
+      "students-directory.csv",
+      ["Student ID", "Roll No", "Full Name", "Email", "Phone", "Department", "Program", "Semester", "Section", "Class ID", "Session", "Admission Date", "Status"],
+      previewRows.map((s) => [
+        s.id,
+        s.rollNumber,
+        `"${s.name}"`,
+        s.email,
+        `"${s.phone || ""}"`,
+        `"${s.department || ""}"`,
+        `"${s.program || ""}"`,
+        `"${s.semesterLabel || s.semester || ""}"`,
+        `"${s.section || ""}"`,
+        s.classId,
+        `"${s.academicSession || ""}"`,
+        s.admissionDate || "",
+        s.status
+      ])
+    );
+    return;
+  }
+  await apiDownloadFile(`/admin/students/export${buildQueryString({ format: "csv", ...filters })}`, "students-directory.csv");
 }
 
 export async function saveAdminStudent(id, payload) {

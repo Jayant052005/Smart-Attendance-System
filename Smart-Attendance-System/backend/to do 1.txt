@@ -2,204 +2,97 @@
 
 Implement a complete Student Management and Class-Wise Access Control System in the existing Smart College Attendance Management System.
 
-## 1. Super Admin – Student Registration
+---
 
-The Super Admin must have complete control over student registration.
+## Phase 1 – Frontend (Completed)
 
-Create a student registration form with the following fields:
+### 1.1 Super Admin – Student Registration & Automatic Classification (`frontend/admin/students.html`, `frontend/assets/js/admin-portal.js`)
+- [x] Order-independent student registration form with:
+  - Student Full Name
+  - Student ID / Roll Number
+  - Email Address
+  - Phone Number
+  - Department
+  - Course / Program
+  - Semester / Year
+  - Class / Section
+  - Academic Session
+  - Admission Date
+  - Account Status
+- [x] Live automatic classification preview and order-independent class assignment (`classifyStudentRecord`).
+- [x] Duplicate student registration prevention for both Student ID / Roll Number and Email.
+- [x] Automatic updates to class-wise student counts (`#adminClassWiseSummary`) on add, edit, transfer, and status toggle.
 
-- Student Full Name
-- Student ID / Roll Number
-- Email Address
-- Phone Number
-- Department
-- Course / Program
-- Semester / Year
-- Class / Section
-- Academic Session
-- Admission Date
+### 1.2 Super Admin – Student Management Dashboard (`frontend/admin/students.html`, `frontend/assets/js/admin-portal.js`)
+- [x] View all registered students and search by name, ID, roll number, email, department, program, or class.
+- [x] Multi-criteria filters by Department, Course / Program, Semester, Class, and Section with Reset Filters.
+- [x] Clickable class-wise student count cards to view class-wise student lists.
+- [x] Add, edit, and deactivate/activate student accounts.
+- [x] Transfer student modal (`#studentTransferModal`) to move a student between classes and recalculate class counts.
+- [x] Export filtered student records via CSV (Excel-compatible) and Print / PDF.
 
-The Super Admin should be able to enter student information in ANY ORDER. Students must not need to be registered class-wise or in a predefined sequence.
+### 1.3 Teacher – Class-Wise Data Access UI (`frontend/teacher/students.html`, `frontend/teacher/dashboard.html`, `frontend/assets/js/teacher-portal.js`, `frontend/assets/js/data-service.js`)
+- [x] My Assigned Classes view displaying only classes assigned to the signed-in teacher (`GET /api/v1/teachers/me/classes` boundary).
+- [x] Selectable class cards showing class name, course/program, semester, section, subject, and total student count.
+- [x] Class-wise student table showing only students belonging to the selected assigned class, with status filter and search.
+- [x] Authorized student profile and class-specific attendance history modal (`GET /api/v1/teachers/me/classes/{class_id}/students/{student_id}` boundary).
+- [x] Frontend `403` access-denied handling if an unassigned class ID is requested.
 
-## 2. Automatic Student Classification
+---
 
-After the Super Admin submits a student's details:
+## Phase 2 – Backend & Database (To Do Later)
 
-- Automatically identify the student's Department, Course, Semester, Class and Section.
-- Save the student information in the SQL database.
-- Automatically assign the student to the appropriate class based on the selected academic details.
-- Display the student in the correct class list.
-- Update class-wise student counts automatically.
-- Ensure that students are never placed in the wrong class.
-- Prevent duplicate student registration using Student ID/Roll Number and email validation.
+> Deferred per instruction: do not touch backend code or database schema until Phase 2 begins.
 
-For example:
+### 2.1 Automatic Student Classification (Server-Side Persistence)
+- Automatically identify or resolve the student's Department, Course, Semester, Class, and Section on the server.
+- Save the student information in the PostgreSQL database.
+- Automatically assign the student to the appropriate class based on selected academic details regardless of registration order.
+- Enforce duplicate prevention (unique constraints on Student ID / Roll Number and Email) in SQL.
+- Return authoritative class-wise student counts and preserve original session attendance records during student transfers.
 
-If the Super Admin registers:
-1. Rahul – B.Tech CSE – Semester 3 – Section A
-2. Amit – B.Tech ECE – Semester 1 – Section B
-3. Priya – B.Tech CSE – Semester 3 – Section A
-4. Rohan – B.Tech IT – Semester 5 – Section A
-
-The system must automatically organize them as:
-
-- B.Tech CSE → Semester 3 → Section A → Rahul, Priya
-- B.Tech ECE → Semester 1 → Section B → Amit
-- B.Tech IT → Semester 5 → Section A → Rohan
-
-The order of registration must not affect classification.
-
-## 3. Super Admin Dashboard
-
-Create a Student Management section where the Super Admin can:
-
-- View all registered students.
-- Search students by name, ID or roll number.
-- Filter students by department, course, semester, class and section.
-- View the total number of students in each class.
-- Add, edit and deactivate student accounts.
-- Transfer a student from one class to another.
-- View class-wise student lists.
-- Export student records to Excel/PDF.
-
-## 4. Teacher – Class-Wise Data Access
-
-This is a critical requirement.
-
-Teachers must NOT automatically have access to all student records.
-
-Implement strict class-wise and assignment-based access control.
-
-When a teacher logs in:
-
-- Display only the classes assigned to that teacher by the Super Admin.
-- Show the class name, course, semester, section and total student count.
-- Allow the teacher to select an assigned class.
-- After selecting a class, display only the students belonging to that class.
-- Allow teachers to search students within their assigned classes.
-- Allow teachers to view student profiles and attendance records only for their authorized classes.
-
-Example:
-
-Teacher A is assigned:
-- B.Tech CSE – Semester 3 – Section A
-- B.Tech CSE – Semester 3 – Section B
-
-Teacher A can access students from these two classes only.
-
-Teacher B is assigned:
-- B.Tech ECE – Semester 1 – Section A
-
-Teacher B can access only that class.
-
-Teacher A must not be able to access Teacher B's class or any other unassigned class.
-
-## 5. Backend Authorization and Security
-
-Implement authorization at the backend level, not just by hiding frontend buttons.
-
+### 2.2 Backend Authorization and Security
+Implement authorization at the backend level, not just by hiding frontend buttons:
 - Create a teacher-to-class assignment relationship in the SQL database.
 - Verify the authenticated teacher's ID on every class-related API request.
 - Validate class ownership before returning student records.
-- Reject unauthorized requests with HTTP 403 Forbidden.
+- Reject unauthorized requests with HTTP `403 Forbidden`.
 - Never trust a class ID supplied by the frontend without checking teacher permissions.
 - Prevent teachers from modifying student registration details unless explicitly granted permission.
 - Super Admin retains full student and class management privileges.
 - Maintain audit logs for class assignments and student transfers.
 
-## 6. SQL Database Requirements
+### 2.3 SQL Database Requirements (PostgreSQL & SQLAlchemy)
+Create or update these tables with proper foreign keys, indexes, and unique constraints:
 
-Use PostgreSQL and SQLAlchemy.
+#### `students`
+- `id`, `user_id`, `student_id`, `full_name`, `email`, `phone`, `department_id`, `program_id`, `semester`, `class_id`, `section`, `academic_session`, `admission_date`, `status`
 
-Create or update these tables:
+#### `classes`
+- `id`, `class_name`, `department_id`, `program_id`, `semester`, `section`, `academic_session`
 
-### students
-- id
-- user_id
-- student_id
-- full_name
-- email
-- phone
-- department_id
-- program_id
-- semester
-- class_id
-- section
-- academic_session
-- admission_date
-- status
+#### `teacher_assignments`
+- `id`, `teacher_id`, `class_id`, `assigned_by`, `assigned_at`, `is_active`
 
-### classes
-- id
-- class_name
-- department_id
-- program_id
-- semester
-- section
-- academic_session
-
-### teacher_assignments
-- id
-- teacher_id
-- class_id
-- assigned_by
-- assigned_at
-- is_active
-
-Ensure proper foreign keys, indexes and unique constraints.
-
-## 7. API Endpoints
-
-Implement the following APIs:
-
+### 2.4 Backend API Endpoints
 Super Admin:
-- POST /api/v1/admin/students
-- GET /api/v1/admin/students
-- PUT /api/v1/admin/students/{id}
-- GET /api/v1/admin/classes
-- GET /api/v1/admin/classes/{id}/students
-- POST /api/v1/admin/teacher-assignments
+- `POST /api/v1/admin/students`
+- `GET /api/v1/admin/students`
+- `PUT /api/v1/admin/students/{id}`
+- `GET /api/v1/admin/classes`
+- `GET /api/v1/admin/classes/{id}/students`
+- `POST /api/v1/admin/teacher-assignments`
+- `GET /api/v1/admin/students/export` (Excel/PDF/CSV server export)
 
-Teacher:
-- GET /api/v1/teachers/me/classes
-- GET /api/v1/teachers/me/classes/{class_id}/students
-- GET /api/v1/teachers/me/classes/{class_id}/students/{student_id}
-- GET /api/v1/teachers/me/classes/{class_id}/attendance
+Teacher (all endpoints must verify teacher class assignment before returning data):
+- `GET /api/v1/teachers/me/classes`
+- `GET /api/v1/teachers/me/classes/{class_id}/students`
+- `GET /api/v1/teachers/me/classes/{class_id}/students/{student_id}`
+- `GET /api/v1/teachers/me/classes/{class_id}/attendance`
 
-All teacher endpoints must verify the teacher's class assignment before returning data.
-
-## 8. Frontend Requirements
-
-Super Admin:
-- Clean student registration form.
-- Student management dashboard.
-- Class-wise student organization.
-- Class assignment management.
-
-Teacher:
-- My Assigned Classes dashboard.
-- Class selection cards.
-- Class-wise student table.
-- Student search and filtering.
-- Class-specific attendance information.
-
-Maintain the existing project's design system, responsive layout and navigation.
-
-## 9. Acceptance Criteria
-
-The implementation is complete only when:
-
-1. Super Admin can register students in any order.
-2. Students are automatically organized by their academic class details.
-3. Student counts update automatically.
-4. Teachers see only their assigned classes.
-5. Teachers can view student information class-wise.
-6. Teachers cannot access unassigned classes by changing API URLs or request parameters.
-7. Super Admin can assign and reassign teachers to classes.
-8. Student transfers update class membership correctly.
-9. Existing attendance records remain correctly associated with the student and original class sessions.
-10. The feature works with the existing PostgreSQL database and does not break existing attendance functionality.
-
-IMPORTANT: First inspect the existing frontend, backend, SQL schema and project architecture. Reuse existing
-components, tables and authentication logic wherever possible. Do not create duplicate systems or replace working
-functionality. Implement the complete feature end-to-end and test all role-based access scenarios.
+### 2.5 End-to-End Phase 2 Acceptance Verification
+1. Super Admin can register students in any order and persist to PostgreSQL.
+2. Students are automatically organized by academic class details and counts update in DB.
+3. Teachers see only their assigned classes and cannot access unassigned classes via tampered API URLs or parameters (`403 Forbidden`).
+4. Super Admin can assign/reassign teachers to classes and transfer students with audit logs while preserving historical session attendance records.
+5. Full compatibility with the existing PostgreSQL database and attendance workflows.

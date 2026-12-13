@@ -753,3 +753,38 @@
   color: var(--sc-not-marked-text);
   border-color: var(--sc-not-marked);
 }
+
+/* Selectable Class Summary Cards (Admin & Teacher Portals) */
+.sc-class-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--sc-space-3);
+}
+
+.sc-class-card {
+  text-align: left;
+  width: 100%;
+  padding: var(--sc-space-4);
+  background-color: var(--sc-surface-muted);
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius-control);
+  color: var(--sc-text-primary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sc-class-card:hover {
+  border-color: var(--sc-primary);
+  background-color: var(--sc-surface);
+  box-shadow: var(--sc-shadow-sm);
+}
+
+.sc-class-card.active,
+.sc-class-card[aria-pressed="true"] {
+  background-color: rgba(23, 105, 232, 0.08);
+  border-color: var(--sc-primary);
+  box-shadow: var(--sc-shadow-sm);
+}

@@ -8,10 +8,12 @@
 import {
   exportTeacherReport,
   getTeacherClassRosters,
+  getTeacherClassStudents,
   getTeacherDashboard,
   getTeacherProfile,
   getTeacherReports,
   getTeacherSessionsData,
+  getTeacherStudentDetail,
   getTeacherTimetable,
   markSessionNotConducted,
   submitAttendanceCorrection,
@@ -93,6 +95,7 @@ async function initDashboard() {
   const activityHost = document.getElementById("teacherRecentActivity");
   const scanLink = document.getElementById("teacherScanQrLink");
   const manualLink = document.getElementById("teacherManualLink");
+  const openClassRosterLink = document.getElementById("teacherOpenClassRosterLink");
 
   const load = async () => {
     renderLoadingState(ringHost, 3);
@@ -139,6 +142,7 @@ async function initDashboard() {
         }
         if (scanLink) scanLink.href = `take-attendance.html?session=${encodeURIComponent(session.id)}&mode=qr`;
         if (manualLink) manualLink.href = `take-attendance.html?session=${encodeURIComponent(session.id)}&mode=manual`;
+        if (openClassRosterLink) openClassRosterLink.href = `students.html?class=${encodeURIComponent(session.classId)}`;
 
         if (statsHost) {
           const cards = [
@@ -1059,9 +1063,86 @@ async function initTakeAttendance() {
 
 async function initStudents() {
   const classSelect = document.getElementById("rosterClassSelect");
+  const classCardsHost = document.getElementById("teacherAssignedClassCards");
   const heading = document.getElementById("rosterClassHeading");
+  const metaSummary = document.getElementById("teacherClassMetaSummary");
+  const statusFilter = document.getElementById("teacherRosterStatusFilter");
   const tableHost = document.getElementById("teacherRosterTable");
+  const detailModalEl = document.getElementById("teacherStudentDetailModal");
+  const detailModalTitle = document.getElementById("teacherStudentModalTitle");
+  const detailModalBody = document.getElementById("teacherStudentModalBody");
   if (!classSelect || !tableHost) return;
+
+  const requestedClassId = new URLSearchParams(window.location.search).get("class");
+
+  const openStudentDetail = async (classId, studentRow) => {
+    if (!detailModalEl || !detailModalBody || !window.bootstrap?.Modal) return;
+    if (detailModalTitle) detailModalTitle.textContent = `${studentRow.name} (${studentRow.rollNumber})`;
+    renderLoadingState(detailModalBody, 3);
+    detailModalEl.inert = false;
+    window.bootstrap.Modal.getOrCreateInstance(detailModalEl).show();
+
+    try {
+      const detail = await getTeacherStudentDetail(classId, studentRow.id);
+      const st = detail.student || studentRow;
+      const history = detail.attendanceHistory || [];
+
+      const wrap = createEl("div", "d-flex flex-column gap-3");
+      const infoCard = createEl("div", "p-3 border rounded-3 bg-light");
+      const grid = createEl("div", "row g-2");
+      const fields = [
+        ["Student ID", st.id],
+        ["Roll Number", st.rollNumber],
+        ["Email", st.email || "—"],
+        ["Phone", st.phone || "—"],
+        ["Program", st.programme || "—"],
+        ["Semester / Section", `${st.semesterLabel || "—"} • ${st.section || "—"}`],
+        ["Overall Attendance", `${st.overallPercentage ?? "—"}%`],
+        ["Latest Status", st.status || "not-marked"]
+      ];
+      fields.forEach(([label, val]) => {
+        const col = createEl("div", "col-12 col-sm-6");
+        col.append(
+          createEl("div", "sc-label-muted", label),
+          label === "Latest Status" ? createStatusBadge(val) : createEl("div", "fw-medium", String(val))
+        );
+        grid.appendChild(col);
+      });
+      infoCard.appendChild(grid);
+      wrap.appendChild(infoCard);
+
+      const historyTitle = createEl("h3", "h6 fw-semibold mb-0", `Class Attendance History (${detail.classInfo?.className || classId})`);
+      wrap.appendChild(historyTitle);
+
+      if (!history.length) {
+        const emptyWrap = createEl("div");
+        renderEmptyState(emptyWrap, "No class session records available yet.", "bi-calendar-x");
+        wrap.appendChild(emptyWrap);
+      } else {
+        const list = createEl("div");
+        history.forEach((h) => {
+          const item = createEl("div", "sc-list-item");
+          const left = createEl("div");
+          left.append(
+            createEl("div", "fw-medium", `${h.subjectCode} — ${h.subject}`),
+            createEl("div", "sc-label-muted", `${h.date} • ${h.sessionState}`)
+          );
+          item.append(left, createStatusBadge(h.status));
+          list.appendChild(item);
+        });
+        wrap.appendChild(list);
+      }
+
+      detailModalBody.replaceChildren(wrap);
+    } catch (err) {
+      handleApiError(err, { title: "Access Denied" });
+      renderErrorState(detailModalBody, err.message);
+    }
+  };
+
+  detailModalEl?.addEventListener("hide.bs.modal", () => {
+    detailModalEl.inert = true;
+  });
 
   const load = async () => {
     renderLoadingState(tableHost, 4);
@@ -1070,19 +1151,82 @@ async function initStudents() {
       const classes = data.classes || [];
       const rosters = data.rosters || {};
 
+      if (!classes.length) {
+        if (classCardsHost) renderEmptyState(classCardsHost, "No classes assigned by Super Admin yet.", "bi-diagram-3");
+        renderEmptyState(tableHost, "No assigned class rosters available.", "bi-people");
+        return;
+      }
+
+      if (requestedClassId && !classes.some((c) => c.value === requestedClassId)) {
+        try {
+          await getTeacherClassStudents(requestedClassId);
+        } catch (authErr) {
+          handleApiError(authErr, { title: "Unauthorized Class Access" });
+          if (classCardsHost) renderEmptyState(classCardsHost, "Select one of your assigned classes below.", "bi-shield-lock");
+          renderErrorState(tableHost, authErr.message, () => {
+            window.history.replaceState({}, "", "students.html");
+            load();
+          });
+          return;
+        }
+      }
+
       const opts = classes.map((cls) => {
-        const opt = createEl("option", "", cls.label);
+        const opt = createEl("option", "", `${cls.label} (${cls.totalStudents ?? (rosters[cls.value]?.length || 0)} students)`);
         opt.value = cls.value;
         return opt;
       });
       classSelect.replaceChildren(...opts);
 
+      let activeClassId = requestedClassId && classes.some((c) => c.value === requestedClassId)
+        ? requestedClassId
+        : classes[0].value;
+      classSelect.value = activeClassId;
       let table = null;
 
+      const renderClassCards = () => {
+        if (!classCardsHost) return;
+        const frag = document.createDocumentFragment();
+        classes.forEach((cls) => {
+          const isSelected = cls.value === activeClassId;
+          const total = cls.totalStudents ?? (rosters[cls.value]?.length || 0);
+          const card = createEl("button", `sc-class-card${isSelected ? " active" : ""}`);
+          card.type = "button";
+          card.setAttribute("aria-pressed", String(isSelected));
+          card.dataset.classId = cls.value;
+
+          const top = createEl("div", "d-flex justify-content-between align-items-start gap-2");
+          top.append(
+            createEl("span", "fw-semibold", cls.programme || cls.value),
+            createEl("span", "sc-badge sc-badge-present", `${total} students`)
+          );
+          const semLine = createEl("div", "sc-label-muted", `${cls.semesterLabel || ""} • ${cls.section || cls.value}`.replace(/^\s*•\s*|\s*•\s*$/g, ""));
+          const subjLine = createEl("div", "sc-label-muted", cls.subjectCode ? `${cls.subjectCode} — ${cls.subject}` : cls.label);
+          card.append(top, semLine, subjLine);
+
+          card.addEventListener("click", () => {
+            activeClassId = cls.value;
+            classSelect.value = cls.value;
+            renderClassCards();
+            renderRoster(cls.value);
+          });
+          frag.appendChild(card);
+        });
+        classCardsHost.replaceChildren(frag);
+      };
+
       const renderRoster = (classId) => {
+        activeClassId = classId;
         const cls = classes.find((c) => c.value === classId);
-        if (heading && cls) heading.textContent = `Student List — ${cls.label}`;
-        const rows = rosters[classId] || [];
+        if (heading && cls) heading.textContent = `Student List — ${cls.className || cls.label}`;
+        if (metaSummary && cls) {
+          const avgPart = typeof cls.avgAttendance === "number" ? `Avg Attendance: ${cls.avgAttendance}%` : "Avg Attendance: N/A";
+          metaSummary.textContent = `${cls.department || ""} • Session ${cls.academicSession || "2026-27"} • Conducted Sessions: ${cls.conductedSessions ?? 0} • ${avgPart}`.replace(/^[ •]+/, "");
+        }
+
+        const baseRows = rosters[classId] || [];
+        const selectedStatus = statusFilter?.value || "";
+        const rows = selectedStatus ? baseRows.filter((r) => r.status === selectedStatus) : baseRows;
 
         if (!table) {
           table = createDataTable({
@@ -1101,20 +1245,37 @@ async function initStudents() {
                 key: "status",
                 label: "Latest Status",
                 render: (row) => createStatusBadge(row.status)
+              },
+              {
+                key: "actions",
+                label: "Profile & Attendance",
+                render: (row) => {
+                  const btn = createEl("button", "btn btn-sm btn-outline-primary", "View Details");
+                  btn.type = "button";
+                  btn.addEventListener("click", () => openStudentDetail(activeClassId, row));
+                  return btn;
+                }
               }
             ],
             rows,
             pageSize: 8,
             searchPlaceholder: "Search by name, roll number, or ID...",
-            emptyMessage: "No students found in the selected class."
+            emptyMessage: "No students found in the selected assigned class."
           });
         } else {
           table.updateRows(rows);
         }
       };
 
-      classSelect.addEventListener("change", (e) => renderRoster(e.target.value));
-      renderRoster(classes[0]?.value);
+      classSelect.addEventListener("change", (e) => {
+        activeClassId = e.target.value;
+        renderClassCards();
+        renderRoster(activeClassId);
+      });
+      statusFilter?.addEventListener("change", () => renderRoster(activeClassId));
+
+      renderClassCards();
+      renderRoster(activeClassId);
     } catch (err) {
       handleApiError(err, { title: "Unable to Load Class Roster" });
       renderErrorState(tableHost, err.message, load);

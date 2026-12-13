@@ -12,6 +12,7 @@ import {
   deleteAdminHoliday,
   deleteAdminTimetableSlot,
   exportAdminReport,
+  exportAdminStudents,
   getAdminClassesAndAssignments,
   getAdminDashboard,
   getAdminHolidays,
@@ -216,8 +217,61 @@ async function initDashboard() {
 }
 
 /* ==========================================================================
-   Student Management (List / Add / Edit / Deactivate)
+   Student Management (Registration, Auto-Classification, Filtering, Transfer, Export)
    ========================================================================== */
+
+function buildAutoClassId(program, semesterId, section, existingClasses) {
+  const progCode = String(program || "CLS")
+    .replace(/^B\.?Tech\s*/i, "")
+    .replace(/[^A-Za-z0-9]/g, "")
+    .toUpperCase()
+    .slice(0, 4) || "CLS";
+  const semNum = String(semesterId || "").replace(/[^0-9]/g, "") || "1";
+  const secCode = String(section || "A").replace(/^Section\s*/i, "").trim().toUpperCase().slice(0, 2) || "A";
+  const base = `${progCode}-${semNum}-${secCode}`;
+  if (!existingClasses.some((c) => c.id.toLowerCase() === base.toLowerCase())) return base;
+  return `${base}-${existingClasses.length + 1}`;
+}
+
+function classifyStudentRecord(details, classesList, semestersList) {
+  const semObj = semestersList.find((s) => s.id === details.semester);
+  const semesterLabel = semObj ? semObj.name : details.semester;
+  const norm = (v) => String(v || "").trim().toLowerCase();
+
+  let matched = classesList.find(
+    (c) =>
+      norm(c.programme) === norm(details.program) &&
+      norm(c.semester) === norm(details.semester) &&
+      norm(c.section) === norm(details.section)
+  );
+
+  let createdClass = null;
+  if (!matched) {
+    const autoId = buildAutoClassId(details.program, details.semester, details.section, classesList);
+    const className = `${details.program} • ${semesterLabel} • ${details.section}`;
+    matched = {
+      id: autoId,
+      batch: autoId,
+      className,
+      department: details.department,
+      programme: details.program,
+      semester: details.semester,
+      semesterLabel,
+      section: details.section,
+      academicSession: details.academicSession,
+      capacity: 60,
+      status: "Active"
+    };
+    createdClass = matched;
+  }
+
+  return {
+    classId: matched.id,
+    className: matched.className || `${matched.programme} • ${semesterLabel} • ${details.section}`,
+    semesterLabel,
+    createdClass
+  };
+}
 
 async function initStudents() {
   const form = document.getElementById("adminStudentForm");
@@ -225,33 +279,219 @@ async function initStudents() {
   if (!form || !tableHost) return;
 
   const editIdInput = document.getElementById("studentEditId");
-  const rollInput = document.getElementById("studentRollInput");
   const nameInput = document.getElementById("studentNameInput");
+  const rollInput = document.getElementById("studentRollInput");
   const emailInput = document.getElementById("studentEmailInput");
-  const classInput = document.getElementById("studentClassInput");
+  const phoneInput = document.getElementById("studentPhoneInput");
+  const departmentInput = document.getElementById("studentDepartmentInput");
+  const programInput = document.getElementById("studentProgramInput");
+  const semesterInput = document.getElementById("studentSemesterInput");
+  const sectionInput = document.getElementById("studentSectionInput");
+  const sessionInput = document.getElementById("studentSessionInput");
+  const admissionDateInput = document.getElementById("studentAdmissionDateInput");
   const statusInput = document.getElementById("studentStatusInput");
+  const classificationPreview = document.getElementById("studentClassificationPreview");
   const heading = document.getElementById("studentFormHeading");
   const cancelBtn = document.getElementById("cancelStudentEditBtn");
   const resetBtn = document.getElementById("addStudentResetBtn");
   const saveBtn = document.getElementById("saveStudentBtn");
 
+  const classWiseHost = document.getElementById("adminClassWiseSummary");
+  const filterDepartment = document.getElementById("studentFilterDepartment");
+  const filterProgram = document.getElementById("studentFilterProgram");
+  const filterSemester = document.getElementById("studentFilterSemester");
+  const filterClass = document.getElementById("studentFilterClass");
+  const filterSection = document.getElementById("studentFilterSection");
+  const filterResetBtn = document.getElementById("studentFilterResetBtn");
+  const printBtn = document.getElementById("adminPrintStudentsBtn");
+  const downloadBtn = document.getElementById("adminDownloadStudentsBtn");
+
+  const transferModalEl = document.getElementById("studentTransferModal");
+  const transferForm = document.getElementById("studentTransferForm");
+  const transferStudentMeta = document.getElementById("transferStudentMeta");
+  const transferCurrentClass = document.getElementById("transferCurrentClass");
+  const transferTargetSelect = document.getElementById("transferTargetClassSelect");
+  const transferReasonInput = document.getElementById("transferReasonInput");
+  const confirmTransferBtn = document.getElementById("confirmTransferBtn");
+
   let students = [];
+  let classes = [];
+  let semesters = [];
+  let departments = [];
+  let programmes = [];
+  let sections = [];
+  let academicSessions = [];
+  let visibleRows = [];
   let table = null;
+  let transferringStudent = null;
+
+  const updateClassificationPreview = () => {
+    if (!classificationPreview) return;
+    const dept = departmentInput?.value || "";
+    const prog = programInput?.value || "";
+    const sem = semesterInput?.value || "";
+    const sec = sectionInput?.value || "";
+    if (!dept || !prog || !sem || !sec) {
+      classificationPreview.className = "alert alert-info mt-3 mb-0";
+      classificationPreview.textContent =
+        "Automatic Classification: Select Department, Course / Program, Semester, and Section in any order to assign the student's class.";
+      return;
+    }
+    const result = classifyStudentRecord(
+      { department: dept, program: prog, semester: sem, section: sec, academicSession: sessionInput?.value || "2026-27" },
+      classes,
+      semesters
+    );
+    classificationPreview.className = "alert alert-success mt-3 mb-0";
+    classificationPreview.textContent = result.createdClass
+      ? `Auto-classified Class (New Batch ${result.classId}): ${result.className}`
+      : `Auto-classified Class (${result.classId}): ${result.className}`;
+  };
+
+  const syncClassFilterOptions = () => {
+    populateSelect(
+      filterClass,
+      classes,
+      "All Classes",
+      (c) => c.id,
+      (c) => `${c.batch} — ${c.programme} (${c.semesterLabel || c.semester})`
+    );
+  };
+
+  const getFilteredStudents = () => students.filter((s) => {
+    if (filterDepartment?.value && s.department !== filterDepartment.value) return false;
+    if (filterProgram?.value && s.program !== filterProgram.value) return false;
+    if (filterSemester?.value && s.semester !== filterSemester.value) return false;
+    if (filterClass?.value && s.classId !== filterClass.value) return false;
+    if (filterSection?.value && s.section !== filterSection.value) return false;
+    return true;
+  });
+
+  const renderClassWiseSummary = () => {
+    if (!classWiseHost) return;
+    const countsByClass = new Map();
+    students.forEach((s) => {
+      const entry = countsByClass.get(s.classId) || { total: 0, active: 0 };
+      entry.total += 1;
+      if (s.status === "Active") entry.active += 1;
+      countsByClass.set(s.classId, entry);
+    });
+
+    const activeClassFilter = filterClass?.value || "";
+    const frag = document.createDocumentFragment();
+
+    const allCard = createEl("button", `sc-class-card${activeClassFilter === "" ? " active" : ""}`);
+    allCard.type = "button";
+    allCard.setAttribute("aria-pressed", String(activeClassFilter === ""));
+    allCard.append(
+      createEl("div", "fw-semibold", "All Classes"),
+      createEl("div", "sc-label-muted", "Institution-wide student directory"),
+      createEl("div", "fw-bold text-primary mt-1", `${students.length} student${students.length === 1 ? "" : "s"}`)
+    );
+    allCard.addEventListener("click", () => {
+      if (filterClass) filterClass.value = "";
+      renderClassWiseSummary();
+      renderTable();
+    });
+    frag.appendChild(allCard);
+
+    classes.forEach((cls) => {
+      const counts = countsByClass.get(cls.id) || { total: 0, active: 0 };
+      const isSelected = activeClassFilter === cls.id;
+      const card = createEl("button", `sc-class-card${isSelected ? " active" : ""}`);
+      card.type = "button";
+      card.setAttribute("aria-pressed", String(isSelected));
+
+      const top = createEl("div", "d-flex justify-content-between align-items-start gap-2");
+      top.append(
+        createEl("span", "fw-semibold", cls.batch),
+        createRecordStatusBadge(cls.status)
+      );
+      const label = createEl("div", "sc-label-muted", cls.className || `${cls.programme} • ${cls.semesterLabel || cls.semester}`);
+      const dept = createEl("div", "sc-label-muted", cls.department || "");
+      const countLine = createEl(
+        "div",
+        "fw-bold text-primary mt-1",
+        `${counts.total} student${counts.total === 1 ? "" : "s"} (${counts.active} active)`
+      );
+      card.append(top, label, dept, countLine);
+      card.addEventListener("click", () => {
+        if (filterClass) filterClass.value = cls.id;
+        renderClassWiseSummary();
+        renderTable();
+      });
+      frag.appendChild(card);
+    });
+
+    classWiseHost.replaceChildren(frag);
+  };
 
   const resetForm = () => {
     form.reset();
     editIdInput.value = "";
-    heading.textContent = "Add Student";
+    heading.textContent = "Register Student";
     cancelBtn.classList.add("d-none");
     clearFieldErrors(form);
+    updateClassificationPreview();
+  };
+
+  const openTransferModal = (student) => {
+    if (!transferModalEl || !window.bootstrap?.Modal) return;
+    transferringStudent = student;
+    if (transferStudentMeta) transferStudentMeta.textContent = `${student.name} (${student.rollNumber})`;
+    if (transferCurrentClass) {
+      const currCls = classes.find((c) => c.id === student.classId);
+      transferCurrentClass.textContent = currCls?.className || student.classId;
+    }
+    const destinations = classes.filter((c) => c.status === "Active" && c.id !== student.classId);
+    populateSelect(
+      transferTargetSelect,
+      destinations,
+      destinations.length ? "Select destination class..." : "No other active classes available",
+      (c) => c.id,
+      (c) => `${c.batch} — ${c.className || `${c.programme} (${c.semesterLabel || c.semester})`}`
+    );
+    if (transferReasonInput) transferReasonInput.value = "";
+    clearFieldErrors(transferForm);
+    transferModalEl.inert = false;
+    window.bootstrap.Modal.getOrCreateInstance(transferModalEl).show();
   };
 
   const renderTable = () => {
+    const filteredStudents = getFilteredStudents();
     const columns = [
       { key: "rollNumber", label: "Roll No" },
       { key: "name", label: "Full Name" },
-      { key: "email", label: "Email" },
-      { key: "classId", label: "Batch" },
+      {
+        key: "email",
+        label: "Contact",
+        render: (row) => {
+          const wrap = createEl("div");
+          wrap.append(
+            createEl("div", "", row.email),
+            createEl("div", "sc-label-muted", row.phone || "—")
+          );
+          return wrap;
+        }
+      },
+      {
+        key: "program",
+        label: "Department / Program",
+        render: (row) => {
+          const wrap = createEl("div");
+          wrap.append(
+            createEl("div", "fw-medium", row.program || "—"),
+            createEl("div", "sc-label-muted", row.department || "—")
+          );
+          return wrap;
+        }
+      },
+      {
+        key: "semesterLabel",
+        label: "Semester / Section",
+        render: (row) => `${row.semesterLabel || row.semester || "—"} • ${row.section || "—"}`
+      },
+      { key: "classId", label: "Class" },
       {
         key: "status",
         label: "Status",
@@ -266,16 +506,28 @@ async function initStudents() {
             variant: "outline-primary",
             onClick: () => {
               editIdInput.value = row.id;
-              rollInput.value = row.rollNumber;
-              nameInput.value = row.name;
-              emailInput.value = row.email;
-              classInput.value = row.classId;
-              statusInput.value = row.status;
+              nameInput.value = row.name || "";
+              rollInput.value = row.rollNumber || "";
+              emailInput.value = row.email || "";
+              if (phoneInput) phoneInput.value = row.phone || "";
+              if (departmentInput) departmentInput.value = row.department || "";
+              if (programInput) programInput.value = row.program || "";
+              if (semesterInput) semesterInput.value = row.semester || "";
+              if (sectionInput) sectionInput.value = row.section || "";
+              if (sessionInput) sessionInput.value = row.academicSession || "";
+              if (admissionDateInput) admissionDateInput.value = row.admissionDate || "";
+              statusInput.value = row.status || "Active";
               heading.textContent = `Edit Student (${row.rollNumber})`;
               cancelBtn.classList.remove("d-none");
               clearFieldErrors(form);
-              rollInput.focus();
+              updateClassificationPreview();
+              nameInput.focus();
             }
+          },
+          {
+            label: "Transfer",
+            variant: "outline-secondary",
+            onClick: () => openTransferModal(row)
           },
           {
             label: row.status === "Active" ? "Deactivate" : "Activate",
@@ -292,6 +544,7 @@ async function initStudents() {
               try {
                 await setAdminStudentStatus(row.id, nextStatus);
                 row.status = nextStatus;
+                renderClassWiseSummary();
                 renderTable();
                 showToast({ message: `${row.rollNumber} marked ${nextStatus}.`, type: "info" });
               } catch (err) {
@@ -307,13 +560,17 @@ async function initStudents() {
       table = createDataTable({
         container: tableHost,
         columns,
-        rows: students,
+        rows: filteredStudents,
         pageSize: 8,
-        searchPlaceholder: "Search roll number, name, or batch...",
-        emptyMessage: "No students registered."
+        searchPlaceholder: "Search by name, roll no, ID, email, or class...",
+        emptyMessage: "No students match the selected filters.",
+        onFilterChange: (rows) => {
+          visibleRows = rows;
+          if (downloadBtn) downloadBtn.disabled = rows.length === 0;
+        }
       });
     } else {
-      table.updateRows(students);
+      table.updateRows(filteredStudents);
     }
   };
 
@@ -322,13 +579,31 @@ async function initStudents() {
     try {
       const data = await getAdminStudents();
       students = (data.items || []).map((s) => ({ ...s }));
-      populateSelect(
-        classInput,
-        data.classes || [],
-        "Select class/batch...",
-        (c) => c.id,
-        (c) => `${c.batch} — ${c.programme} (${c.semesterLabel || c.semester})`
-      );
+      classes = (data.classes || []).map((c) => ({ ...c }));
+      semesters = data.semesters || [];
+      departments = data.departments?.length
+        ? data.departments
+        : [...new Set(classes.map((c) => c.department).filter(Boolean))];
+      programmes = data.programmes?.length
+        ? data.programmes
+        : [...new Set(classes.map((c) => c.programme).filter(Boolean))];
+      sections = data.sections?.length ? data.sections : ["Section A", "Section B", "Section C"];
+      academicSessions = data.academicSessions?.length ? data.academicSessions : ["2026-27", "2025-26"];
+
+      populateSelect(departmentInput, departments, "Select department...", (d) => d, (d) => d);
+      populateSelect(programInput, programmes, "Select course / program...", (p) => p, (p) => p);
+      populateSelect(semesterInput, semesters.filter((s) => s.status !== "Inactive"), "Select semester...", (s) => s.id, (s) => s.name);
+      populateSelect(sectionInput, sections, "Select section...", (s) => s, (s) => s);
+      populateSelect(sessionInput, academicSessions, "Select session...", (y) => y, (y) => y);
+
+      populateSelect(filterDepartment, departments, "All Departments", (d) => d, (d) => d);
+      populateSelect(filterProgram, programmes, "All Programs", (p) => p, (p) => p);
+      populateSelect(filterSemester, semesters, "All Semesters", (s) => s.id, (s) => s.name);
+      syncClassFilterOptions();
+      populateSelect(filterSection, sections, "All Sections", (s) => s, (s) => s);
+
+      updateClassificationPreview();
+      renderClassWiseSummary();
       renderTable();
     } catch (err) {
       handleApiError(err, { title: "Unable to Load Students" });
@@ -337,9 +612,48 @@ async function initStudents() {
     }
   };
 
+  [departmentInput, programInput, semesterInput, sectionInput, sessionInput].forEach((el) => {
+    el?.addEventListener("change", updateClassificationPreview);
+  });
+
+  [filterDepartment, filterProgram, filterSemester, filterClass, filterSection].forEach((el) => {
+    el?.addEventListener("change", () => {
+      renderClassWiseSummary();
+      renderTable();
+    });
+  });
+
+  filterResetBtn?.addEventListener("click", () => {
+    [filterDepartment, filterProgram, filterSemester, filterClass, filterSection].forEach((el) => {
+      if (el) el.value = "";
+    });
+    table?.clearSearch();
+    renderClassWiseSummary();
+    renderTable();
+  });
+
+  printBtn?.addEventListener("click", () => window.print());
+
+  downloadBtn?.addEventListener("click", async () => {
+    if (!visibleRows.length) {
+      showToast({ message: "No student records available to export.", type: "warning" });
+      return;
+    }
+    setFormPending(downloadBtn, true, "Exporting...");
+    try {
+      await exportAdminStudents({}, visibleRows);
+      showToast({ message: "Student directory CSV downloaded.", type: "success" });
+    } catch (err) {
+      handleApiError(err, { title: "Export Failed" });
+    } finally {
+      setFormPending(downloadBtn, false);
+      if (downloadBtn) downloadBtn.disabled = visibleRows.length === 0;
+    }
+  });
+
   resetBtn?.addEventListener("click", () => {
     resetForm();
-    rollInput.focus();
+    nameInput.focus();
   });
   cancelBtn?.addEventListener("click", resetForm);
 
@@ -350,6 +664,8 @@ async function initStudents() {
     if (!requiredOk || !formatsOk) return;
 
     const rollNumber = rollInput.value.trim();
+    const email = emailInput.value.trim();
+
     const dupRoll = students.some(
       (s) => s.id !== editIdInput.value && s.rollNumber.toLowerCase() === rollNumber.toLowerCase()
     );
@@ -358,37 +674,139 @@ async function initStudents() {
       return;
     }
 
+    const dupEmail = students.some(
+      (s) => s.id !== editIdInput.value && s.email.toLowerCase() === email.toLowerCase()
+    );
+    if (dupEmail) {
+      showFieldError(emailInput, "A student with this email address already exists.");
+      return;
+    }
+
+    const classification = classifyStudentRecord(
+      {
+        department: departmentInput.value,
+        program: programInput.value,
+        semester: semesterInput.value,
+        section: sectionInput.value,
+        academicSession: sessionInput.value
+      },
+      classes,
+      semesters
+    );
+
     setFormPending(saveBtn, true, "Saving...");
     try {
       const payload = {
         rollNumber,
         name: nameInput.value.trim(),
-        email: emailInput.value.trim(),
-        classId: classInput.value,
+        email,
+        phone: phoneInput.value.trim(),
+        department: departmentInput.value,
+        program: programInput.value,
+        semester: semesterInput.value,
+        semesterLabel: classification.semesterLabel,
+        section: sectionInput.value,
+        classId: classification.classId,
+        className: classification.className,
+        academicSession: sessionInput.value,
+        admissionDate: admissionDateInput.value,
         status: statusInput.value
       };
 
       const res = await saveAdminStudent(editIdInput.value, payload);
       const saved = res?.item || { id: editIdInput.value || `STU-${Date.now()}`, ...payload };
 
+      if (classification.createdClass && !classes.some((c) => c.id === classification.createdClass.id)) {
+        classes.push(classification.createdClass);
+        syncClassFilterOptions();
+      }
+
       if (editIdInput.value) {
         const idx = students.findIndex((s) => s.id === editIdInput.value);
         if (idx >= 0) students[idx] = { ...students[idx], ...saved };
-        showToast({ title: "Student Updated", message: `${payload.rollNumber} updated.`, type: "success" });
+        showToast({
+          title: "Student Updated",
+          message: `${payload.name} classified under ${payload.classId}.`,
+          type: "success"
+        });
       } else {
         students.unshift(saved);
-        showToast({ title: "Student Added", message: `${payload.name} added to ${payload.classId}.`, type: "success" });
+        showToast({
+          title: "Student Registered & Classified",
+          message: `${payload.name} auto-assigned to ${payload.className} (${payload.classId}).`,
+          type: "success"
+        });
       }
       resetForm();
+      renderClassWiseSummary();
       renderTable();
     } catch (err) {
       handleApiError(err, {
         form,
-        fieldMap: { rollNumber: "studentRollInput", name: "studentNameInput", email: "studentEmailInput", classId: "studentClassInput" },
+        fieldMap: {
+          rollNumber: "studentRollInput",
+          name: "studentNameInput",
+          email: "studentEmailInput",
+          phone: "studentPhoneInput",
+          department: "studentDepartmentInput",
+          program: "studentProgramInput",
+          semester: "studentSemesterInput",
+          section: "studentSectionInput",
+          academicSession: "studentSessionInput",
+          admissionDate: "studentAdmissionDateInput"
+        },
         title: "Save Failed"
       });
     } finally {
       setFormPending(saveBtn, false);
+    }
+  });
+
+  transferModalEl?.addEventListener("hide.bs.modal", () => {
+    transferModalEl.inert = true;
+  });
+
+  transferForm?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!transferringStudent) return;
+    if (!validateRequiredFields(transferForm)) return;
+
+    const targetClass = classes.find((c) => c.id === transferTargetSelect.value);
+    if (!targetClass) return;
+
+    setFormPending(confirmTransferBtn, true, "Transferring...");
+    try {
+      const updatedPayload = {
+        ...transferringStudent,
+        department: targetClass.department || transferringStudent.department,
+        program: targetClass.programme || transferringStudent.program,
+        semester: targetClass.semester || transferringStudent.semester,
+        semesterLabel: targetClass.semesterLabel || transferringStudent.semesterLabel,
+        section: targetClass.section || transferringStudent.section,
+        classId: targetClass.id,
+        className: targetClass.className || `${targetClass.programme} • ${targetClass.semesterLabel || targetClass.semester}`,
+        transferReason: transferReasonInput?.value.trim() || ""
+      };
+      await saveAdminStudent(transferringStudent.id, updatedPayload);
+      const idx = students.findIndex((s) => s.id === transferringStudent.id);
+      if (idx >= 0) students[idx] = { ...students[idx], ...updatedPayload };
+
+      if (transferModalEl && window.bootstrap?.Modal) {
+        transferModalEl.inert = true;
+        window.bootstrap.Modal.getOrCreateInstance(transferModalEl).hide();
+      }
+      renderClassWiseSummary();
+      renderTable();
+      showToast({
+        title: "Student Transferred",
+        message: `${transferringStudent.name} moved to ${targetClass.batch} (${targetClass.className || targetClass.programme}).`,
+        type: "success"
+      });
+      transferringStudent = null;
+    } catch (err) {
+      handleApiError(err, { form: transferForm, title: "Transfer Failed" });
+    } finally {
+      setFormPending(confirmTransferBtn, false);
     }
   });
 
