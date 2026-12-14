@@ -4,7 +4,11 @@ from flask import Blueprint, jsonify, request
 from flask_login import current_user
 
 from app.errors import ApiError
-from app.security.authz import require_admin, require_roles
+from app.extensions import db
+from app.models.profiles import Teacher
+from app.pagination import filter_and_paginate
+from app.security.audit import record_audit_log
+from app.security.authz import get_authenticated_teacher, require_admin, require_roles
 from app.teachers.services import (
     create_teacher_assignment,
     deactivate_assignment,
@@ -20,8 +24,6 @@ from app.teachers.services import (
     set_teacher_status,
     update_teacher,
 )
-from app.extensions import db
-from app.models.profiles import Teacher
 
 admin_teachers_bp = Blueprint("admin_teachers", __name__, url_prefix="/admin")
 teacher_portal_bp = Blueprint("teacher_portal", __name__)
@@ -76,7 +78,13 @@ def status_teacher_route(teacher_id: int):
 @admin_teachers_bp.get("/assignments")
 @require_admin
 def list_assignments_route():
-    return jsonify({"items": list_assignments(request.args)}), 200
+    return jsonify(
+        filter_and_paginate(
+            list_assignments(request.args),
+            request.args,
+            search_fields=("teacherName", "employeeCode", "className", "subjectCode", "subjectName"),
+        )
+    ), 200
 
 
 @admin_teachers_bp.post("/assignments")
@@ -92,7 +100,13 @@ def create_assignment_route():
 def list_specific_teacher_assignments_route(teacher_id: int):
     if not db.session.get(Teacher, teacher_id):
         raise ApiError("Teacher not found.", status_code=404, code="NOT_FOUND")
-    return jsonify({"items": list_assignments({"teacherId": teacher_id})}), 200
+    return jsonify(
+        filter_and_paginate(
+            list_assignments({"teacherId": teacher_id}),
+            request.args,
+            search_fields=("className", "subjectCode", "subjectName"),
+        )
+    ), 200
 
 
 @admin_teachers_bp.post("/teachers/<int:teacher_id>/assignments")
@@ -118,20 +132,35 @@ def delete_assignment_route(assignment_id: int):
 @teacher_portal_bp.get("/teacher/me/assignments")
 @require_roles("teacher")
 def my_assignments_route():
-    return jsonify({"items": get_my_assignments()}), 200
+    return jsonify(
+        filter_and_paginate(
+            get_my_assignments(),
+            request.args,
+            search_fields=("className", "subjectCode", "subjectName"),
+        )
+    ), 200
 
 
 @teacher_portal_bp.get("/teachers/me/classes")
 @teacher_portal_bp.get("/teacher/classes")
 @require_roles("teacher")
 def my_classes_route():
-    return jsonify({"items": get_my_assigned_classes()}), 200
+    return jsonify(
+        filter_and_paginate(
+            get_my_assigned_classes(),
+            request.args,
+            search_fields=("name", "batch", "section", "departmentName"),
+        )
+    ), 200
 
 
 @teacher_portal_bp.get("/teachers/me/classes/<int:class_id>/students")
 @require_roles("teacher")
 def my_class_students_route(class_id: int):
-    return jsonify(get_assigned_class_students(class_id, search_q=request.args.get("q"))), 200
+    data = get_assigned_class_students(class_id, search_q=request.args.get("q"))
+    paged = filter_and_paginate(data["items"], request.args, search_fields=("name", "rollNumber", "institutionalId", "email"))
+    data.update(paged)
+    return jsonify(data), 200
 
 
 @teacher_portal_bp.get("/teachers/me/classes/<int:class_id>/students/<int:student_id>")
@@ -144,4 +173,64 @@ def my_class_student_detail_route(class_id: int, student_id: int):
 @teacher_portal_bp.get("/teacher/timetable")
 @require_roles("teacher")
 def my_timetable_route():
-    return jsonify({"items": get_my_timetable()}), 200
+    items = get_my_timetable()
+    day_names = {1: "Monday", 2: "Tuesday", 3: "Wednesday", 4: "Thursday", 5: "Friday", 6: "Saturday", 7: "Sunday"}
+    weekly: dict[str, list[dict]] = {name: [] for name in day_names.values()}
+    for slot in items:
+        d_name = day_names.get(slot.get("dayOfWeek"))
+        if d_name:
+            weekly[d_name].append(slot)
+    paged = filter_and_paginate(items, request.args, search_fields=("className", "subjectCode", "subjectName", "room"))
+    paged["weeklyTimetable"] = weekly
+    return jsonify(paged), 200
+
+
+@teacher_portal_bp.get("/teacher/dashboard")
+@require_roles("teacher")
+def teacher_dashboard_route():
+    from app.notifications.services import list_user_notifications
+    from app.sessions.services import get_teacher_sessions_payload
+
+    teacher = get_authenticated_teacher()
+    sessions_data = get_teacher_sessions_payload(request.args)
+    notifs = list_user_notifications(current_user.id)
+    return jsonify(
+        {
+            "profile": serialize_teacher(teacher),
+            "assignedSessions": sessions_data["assignedSessions"],
+            "assignedClasses": get_my_assigned_classes(),
+            "recentActivity": notifs["items"][:10],
+            "unreadNotifications": notifs["unreadCount"],
+        }
+    ), 200
+
+
+@teacher_portal_bp.get("/teacher/profile")
+@require_roles("teacher")
+def get_teacher_profile_route():
+    teacher = get_authenticated_teacher()
+    return jsonify({"profile": serialize_teacher(teacher)}), 200
+
+
+@teacher_portal_bp.put("/teacher/profile")
+@require_roles("teacher")
+def update_teacher_profile_route():
+    teacher = get_authenticated_teacher()
+    payload = request.get_json(silent=True) or {}
+    old_snap = serialize_teacher(teacher)
+    if "phone" in payload:
+        teacher.user.phone = str(payload.get("phone") or "").strip() or None
+    if "designation" in payload:
+        teacher.designation = str(payload.get("designation") or "").strip() or None
+    if "name" in payload and str(payload.get("name") or "").strip():
+        teacher.user.full_name = str(payload["name"]).strip()
+    record_audit_log(
+        actor_user_id=current_user.id,
+        action="teacher.profile_updated",
+        entity_type="teacher",
+        entity_id=teacher.id,
+        old_values=old_snap,
+        new_values=serialize_teacher(teacher),
+    )
+    db.session.commit()
+    return jsonify({"profile": serialize_teacher(teacher)}), 200

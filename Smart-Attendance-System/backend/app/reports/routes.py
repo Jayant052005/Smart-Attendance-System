@@ -1,7 +1,18 @@
-"""Student, Teacher, and Admin attendance reporting and export API routes."""
+"""Student, Teacher, and Admin attendance reporting, portal summary, and export API routes."""
 
-from flask import Blueprint, Response, jsonify, request
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
+from flask import Blueprint, Response, current_app, jsonify, request
+from flask_login import current_user
+
+from app.extensions import db
+from app.models.academic import AcademicClass, Subject
+from app.models.enrollment import StudentEnrollment
+from app.models.profiles import Teacher
+from app.models.timetable import TimetableEntry
+from app.notifications.services import list_user_notifications
+from app.pagination import filter_and_paginate
 from app.reports.services import (
     export_admin_report_bytes,
     export_student_report_bytes,
@@ -14,11 +25,23 @@ from app.reports.services import (
     get_teacher_class_attendance_report,
     get_teacher_reports,
 )
+from app.security.audit import record_audit_log
 from app.security.authz import get_authenticated_student, get_authenticated_teacher, require_admin, require_roles
+from app.students.services import serialize_student
 
 student_reports_bp = Blueprint("student_reports", __name__, url_prefix="/student")
 teacher_reports_bp = Blueprint("teacher_reports", __name__)
 admin_reports_bp = Blueprint("admin_reports", __name__, url_prefix="/admin")
+
+_DAY_NAMES = {
+    1: "Monday",
+    2: "Tuesday",
+    3: "Wednesday",
+    4: "Thursday",
+    5: "Friday",
+    6: "Saturday",
+    7: "Sunday",
+}
 
 
 def _file_response(data: bytes, mimetype: str, filename: str) -> Response:
@@ -27,7 +50,111 @@ def _file_response(data: bytes, mimetype: str, filename: str) -> Response:
     return resp
 
 
-# --- Student Reports ---
+def _build_student_timetable(student_id: int) -> tuple[list[dict], dict[str, list[dict]]]:
+    enrollment = StudentEnrollment.query.filter_by(student_id=student_id, status="active").first()
+    weekly: dict[str, list[dict]] = {name: [] for name in _DAY_NAMES.values()}
+    if not enrollment:
+        return [], weekly
+
+    entries = (
+        TimetableEntry.query.filter_by(
+            class_id=enrollment.class_id,
+            term_id=enrollment.term_id,
+            is_active=True,
+        )
+        .order_by(TimetableEntry.day_of_week.asc(), TimetableEntry.starts_at.asc())
+        .all()
+    )
+    items: list[dict] = []
+    for entry in entries:
+        cls = db.session.get(AcademicClass, entry.class_id)
+        subj = db.session.get(Subject, entry.subject_id)
+        teacher = db.session.get(Teacher, entry.teacher_id)
+        day_name = _DAY_NAMES.get(entry.day_of_week, "")
+        slot = {
+            "id": entry.id,
+            "dayOfWeek": entry.day_of_week,
+            "day": day_name,
+            "startsAt": entry.starts_at.strftime("%H:%M"),
+            "endsAt": entry.ends_at.strftime("%H:%M"),
+            "time": f"{entry.starts_at.strftime('%H:%M')} - {entry.ends_at.strftime('%H:%M')}",
+            "room": entry.room,
+            "classId": entry.class_id,
+            "className": cls.name if cls else None,
+            "subjectId": entry.subject_id,
+            "subjectCode": subj.code if subj else None,
+            "subject": subj.name if subj else None,
+            "teacherName": teacher.user.full_name if teacher else None,
+        }
+        items.append(slot)
+        if day_name:
+            weekly[day_name].append(slot)
+    return items, weekly
+
+
+# --- Student Portal & Reports ---
+@student_reports_bp.get("/dashboard")
+@require_roles("student")
+def student_dashboard_route():
+    student = get_authenticated_student()
+    enrollment = StudentEnrollment.query.filter_by(student_id=student.id, status="active").first()
+    report = get_student_attendance_report(student, request.args)
+    items, weekly = _build_student_timetable(student.id)
+    tz = ZoneInfo(str(current_app.config.get("TIMEZONE") or "Asia/Kolkata"))
+    today_name = _DAY_NAMES.get(datetime.now(tz).isoweekday(), "Monday")
+    notifs = list_user_notifications(current_user.id)
+    return jsonify(
+        {
+            "profile": serialize_student(student, enrollment),
+            "summary": report["summary"],
+            "todayTimetable": weekly.get(today_name, []),
+            "recentActivity": notifs["items"][:10],
+            "unreadNotifications": notifs["unreadCount"],
+        }
+    ), 200
+
+
+@student_reports_bp.get("/timetable")
+@require_roles("student")
+def student_timetable_route():
+    student = get_authenticated_student()
+    items, weekly = _build_student_timetable(student.id)
+    paged = filter_and_paginate(items, request.args, search_fields=("subjectCode", "subject", "teacherName", "room", "day"))
+    paged["weeklyTimetable"] = weekly
+    return jsonify(paged), 200
+
+
+@student_reports_bp.get("/profile")
+@require_roles("student")
+def get_student_profile_route():
+    student = get_authenticated_student()
+    enrollment = StudentEnrollment.query.filter_by(student_id=student.id, status="active").first()
+    return jsonify({"profile": serialize_student(student, enrollment)}), 200
+
+
+@student_reports_bp.put("/profile")
+@require_roles("student")
+def update_student_profile_route():
+    student = get_authenticated_student()
+    enrollment = StudentEnrollment.query.filter_by(student_id=student.id, status="active").first()
+    payload = request.get_json(silent=True) or {}
+    old_snap = serialize_student(student, enrollment)
+    if "phone" in payload:
+        student.user.phone = str(payload.get("phone") or "").strip() or None
+    if "name" in payload and str(payload.get("name") or "").strip():
+        student.user.full_name = str(payload["name"]).strip()
+    record_audit_log(
+        actor_user_id=current_user.id,
+        action="student.profile_updated",
+        entity_type="student",
+        entity_id=student.id,
+        old_values=old_snap,
+        new_values=serialize_student(student, enrollment),
+    )
+    db.session.commit()
+    return jsonify({"profile": serialize_student(student, enrollment)}), 200
+
+
 @student_reports_bp.get("/attendance")
 @student_reports_bp.get("/me/attendance")
 @student_reports_bp.get("/reports")
@@ -35,7 +162,15 @@ def _file_response(data: bytes, mimetype: str, filename: str) -> Response:
 @require_roles("student")
 def student_reports_route():
     student = get_authenticated_student()
-    return jsonify(get_student_attendance_report(student, request.args)), 200
+    data = get_student_attendance_report(student, request.args)
+    paged = filter_and_paginate(
+        data["items"],
+        request.args,
+        search_fields=("subjectCode", "subject", "className", "date"),
+    )
+    data.update(paged)
+    data["records"] = paged["items"]
+    return jsonify(data), 200
 
 
 @student_reports_bp.get("/reports/export")
@@ -52,14 +187,30 @@ def student_export_route():
 @require_roles("teacher")
 def teacher_reports_route():
     teacher = get_authenticated_teacher()
-    return jsonify(get_teacher_reports(teacher, request.args)), 200
+    data = get_teacher_reports(teacher, request.args)
+    paged = filter_and_paginate(
+        data["items"],
+        request.args,
+        search_fields=("subjectCode", "subject", "className", "date"),
+    )
+    data.update(paged)
+    data["records"] = paged["items"]
+    return jsonify(data), 200
 
 
 @teacher_reports_bp.get("/teacher/classes/<int:class_id>/attendance")
 @teacher_reports_bp.get("/teachers/me/classes/<int:class_id>/attendance")
 @require_roles("teacher")
 def teacher_class_attendance_route(class_id: int):
-    return jsonify(get_teacher_class_attendance_report(class_id, request.args)), 200
+    data = get_teacher_class_attendance_report(class_id, request.args)
+    paged = filter_and_paginate(
+        data["items"],
+        request.args,
+        search_fields=("subjectCode", "subject", "date"),
+    )
+    data.update(paged)
+    data["records"] = paged["items"]
+    return jsonify(data), 200
 
 
 @teacher_reports_bp.get("/teacher/reports/export")
@@ -83,43 +234,63 @@ def admin_overview_route():
 @admin_reports_bp.get("/reports/attendance")
 @require_admin
 def admin_attendance_report_route():
-    return jsonify(get_admin_attendance_report(request.args)), 200
+    data = get_admin_attendance_report(request.args)
+    paged = filter_and_paginate(
+        data["items"],
+        request.args,
+        search_fields=("className", "subjectCode", "subject", "teacherName", "date"),
+    )
+    data.update(paged)
+    data["records"] = paged["items"]
+    return jsonify(data), 200
 
 
 @admin_reports_bp.get("/reports/subjects")
 @require_admin
 def admin_subject_report_route():
-    return jsonify(get_admin_grouped_report("subjects", request.args)), 200
+    data = get_admin_grouped_report("subjects", request.args)
+    data.update(filter_and_paginate(data["items"], request.args, search_fields=("subjectCode", "subject")))
+    return jsonify(data), 200
 
 
 @admin_reports_bp.get("/reports/classes")
 @require_admin
 def admin_class_report_route():
-    return jsonify(get_admin_grouped_report("classes", request.args)), 200
+    data = get_admin_grouped_report("classes", request.args)
+    data.update(filter_and_paginate(data["items"], request.args, search_fields=("className", "section")))
+    return jsonify(data), 200
 
 
 @admin_reports_bp.get("/reports/teachers")
 @require_admin
 def admin_teacher_report_route():
-    return jsonify(get_admin_grouped_report("teachers", request.args)), 200
+    data = get_admin_grouped_report("teachers", request.args)
+    data.update(filter_and_paginate(data["items"], request.args, search_fields=("employeeCode", "teacherName")))
+    return jsonify(data), 200
 
 
 @admin_reports_bp.get("/reports/monthly")
 @require_admin
 def admin_monthly_report_route():
-    return jsonify(get_admin_grouped_report("monthly", request.args)), 200
+    data = get_admin_grouped_report("monthly", request.args)
+    data.update(filter_and_paginate(data["items"], request.args, search_fields=("month",)))
+    return jsonify(data), 200
 
 
 @admin_reports_bp.get("/reports/semesters")
 @require_admin
 def admin_semester_report_route():
-    return jsonify(get_admin_grouped_report("semesters", request.args)), 200
+    data = get_admin_grouped_report("semesters", request.args)
+    data.update(filter_and_paginate(data["items"], request.args, search_fields=("semester", "academicYear")))
+    return jsonify(data), 200
 
 
 @admin_reports_bp.get("/reports/students")
 @require_admin
 def admin_students_report_route():
-    return jsonify(get_admin_students_report(request.args)), 200
+    data = get_admin_students_report(request.args)
+    data.update(filter_and_paginate(data["items"], request.args, search_fields=("rollNumber", "institutionalId", "name", "className")))
+    return jsonify(data), 200
 
 
 @admin_reports_bp.get("/reports/export")

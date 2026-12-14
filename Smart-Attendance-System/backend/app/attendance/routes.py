@@ -11,6 +11,7 @@ from app.attendance.services import (
     record_qr_scan,
     submit_manual_attendance,
 )
+from app.pagination import filter_and_paginate
 from app.security.authz import get_authenticated_teacher, require_roles
 
 teacher_attendance_bp = Blueprint("teacher_attendance", __name__)
@@ -48,6 +49,13 @@ def session_attendance_summary_route(session_id: int):
 def session_roster_route(session_id: int):
     teacher = get_authenticated_teacher()
     result = get_session_roster(session_id, actor_teacher=teacher)
+    paged = filter_and_paginate(
+        result["items"],
+        request.args,
+        search_fields=("rollNumber", "institutionalId", "name"),
+    )
+    result.update(paged)
+    result["roster"] = paged["items"]
     return jsonify(result), 200
 
 
@@ -73,7 +81,12 @@ def submit_manual_attendance_route(session_id: int):
 @require_roles("teacher")
 def list_corrections_route(session_id: int):
     teacher = get_authenticated_teacher()
-    return jsonify({"items": list_session_corrections(session_id, actor_teacher=teacher)}), 200
+    paged = filter_and_paginate(
+        list_session_corrections(session_id, actor_teacher=teacher),
+        request.args,
+        search_fields=("studentRoll", "studentName", "reason", "editor"),
+    )
+    return jsonify(paged), 200
 
 
 @teacher_attendance_bp.post("/teacher/sessions/<int:session_id>/corrections")

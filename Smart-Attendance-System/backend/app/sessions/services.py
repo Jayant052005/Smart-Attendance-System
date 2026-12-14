@@ -118,7 +118,12 @@ def _resolve_weekend_days(payload: Mapping[str, Any]) -> set[int]:
             parsed.add(day_num)
         return parsed
 
-    days = set(DEFAULT_WEEKEND_DAYS)
+    policy = current_app.config.get("WEEKEND_POLICY") or {}
+    days: set[int] = set()
+    if policy.get("saturdayOff", True):
+        days.add(6)
+    if policy.get("sundayOff", True):
+        days.add(7)
     if "saturdayOff" in payload and payload["saturdayOff"] is not None:
         if bool(payload["saturdayOff"]):
             days.add(6)

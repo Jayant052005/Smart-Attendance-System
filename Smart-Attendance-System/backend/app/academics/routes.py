@@ -22,6 +22,7 @@ from app.academics.services import (
     set_term_status,
 )
 from app.errors import ApiError
+from app.pagination import filter_and_paginate
 from app.security.authz import require_admin
 
 admin_academics_bp = Blueprint("admin_academics", __name__, url_prefix="/admin")
@@ -39,7 +40,7 @@ def _extract_is_active(payload: dict) -> bool:
 @admin_academics_bp.get("/departments")
 @require_admin
 def list_departments_route():
-    return jsonify({"items": list_departments()}), 200
+    return jsonify(filter_and_paginate(list_departments(), request.args, search_fields=("name", "code"))), 200
 
 
 @admin_academics_bp.post("/departments")
@@ -67,7 +68,7 @@ def status_department_route(dept_id: int):
 @admin_academics_bp.get("/programs")
 @require_admin
 def list_programs_route():
-    return jsonify({"items": list_programs()}), 200
+    return jsonify(filter_and_paginate(list_programs(), request.args, search_fields=("name", "code"))), 200
 
 
 @admin_academics_bp.post("/programs")
@@ -96,7 +97,7 @@ def status_program_route(prog_id: int):
 @admin_academics_bp.get("/semesters")
 @require_admin
 def list_terms_route():
-    return jsonify({"items": list_terms()}), 200
+    return jsonify(filter_and_paginate(list_terms(), request.args, search_fields=("name", "academicYear"))), 200
 
 
 @admin_academics_bp.post("/terms")
@@ -127,7 +128,9 @@ def status_term_route(term_id: int):
 @admin_academics_bp.get("/classes")
 @require_admin
 def list_classes_route():
-    return jsonify({"items": list_classes(), "semesters": list_terms()}), 200
+    paged = filter_and_paginate(list_classes(), request.args, search_fields=("name", "batch", "section", "departmentName", "programName"))
+    paged["semesters"] = list_terms()
+    return jsonify(paged), 200
 
 
 @admin_academics_bp.post("/classes")
@@ -154,14 +157,19 @@ def status_class_route(class_id: int):
 @admin_academics_bp.get("/classes/<int:class_id>/students")
 @require_admin
 def get_class_students_route(class_id: int):
-    return jsonify(get_class_students_for_admin(class_id)), 200
+    data = get_class_students_for_admin(class_id)
+    paged = filter_and_paginate(data["items"], request.args, search_fields=("name", "rollNumber", "institutionalId", "email"))
+    data.update(paged)
+    return jsonify(data), 200
 
 
 # --- Subjects ---
 @admin_academics_bp.get("/subjects")
 @require_admin
 def list_subjects_route():
-    return jsonify({"items": list_subjects(), "semesters": list_terms()}), 200
+    paged = filter_and_paginate(list_subjects(), request.args, search_fields=("code", "name"))
+    paged["semesters"] = list_terms()
+    return jsonify(paged), 200
 
 
 @admin_academics_bp.post("/subjects")

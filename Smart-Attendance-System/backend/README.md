@@ -88,3 +88,47 @@ Before modifying the application, inspect the existing source code, database sch
 Reuse existing functionality wherever possible.
 
 Do not create duplicate attendance tables, duplicate student records or parallel QR systems.
+
+
+### 7. Running Migrations, Server & Tests
+
+```powershell
+# Apply clean schema migrations
+$env:FLASK_APP = "run.py"
+.\.venv\Scripts\python.exe -m flask db upgrade head
+
+# Backfill student QR identities idempotently
+.\.venv\Scripts\python.exe -m flask backfill-qr
+
+# Run full test suite
+.\.venv\Scripts\python.exe -m pytest tests -v
+```
+
+### 8. Pagination, Filtering & Attendance Policy
+
+- **List Endpoints:** Support `page` (default `1`), `perPage` (default `50`, max `200`, `20` default on `/admin/students` and `/admin/teachers`), `q` search text, and `status` filtering, returning `items`, `total`, `page`, `perPage`, and `totalPages`.
+- **Attendance Denominator:** Percentages are computed as `(present / conducted) * 100` where `conducted` counts only `class_sessions.status = 'conducted'`. Sessions marked `cancelled` or `not_conducted` are excluded from denominators and absences. Unmarked students on conducted sessions are counted in `conducted` (not marked present).
+
+### 9. Production Deployment & HTTPS Requirements
+
+Set `FLASK_ENV=production` (`ProductionConfig` sets `DEBUG = False`, `TESTING = False`, `SESSION_COOKIE_SECURE = True`, `REQUIRE_HTTPS = True`):
+
+- Never enable Flask `DEBUG` in production.
+- Provide strong non-placeholder `SECRET_KEY` and `QR_HMAC_SECRET` (>= 32 characters).
+- Configure explicit HTTPS `CORS_ORIGINS` (no `*` or `http://` origins).
+- Serve behind TLS (reverse proxy forwarding `X-Forwarded-Proto: https`) so `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Secure`/`HttpOnly` cookies are enforced.
+
+### 10. Database Backup & Restore (PostgreSQL)
+
+Create a compressed logical backup before upgrades or migrations:
+
+```bash
+pg_dump --format=custom --no-owner --no-acl --dbname="$DATABASE_URL" --file="smart_attendance_$(date +%Y%m%d_%H%M%S).dump"
+```
+
+Restore into a clean target database and verify schema head:
+
+```bash
+pg_restore --clean --if-exists --no-owner --no-acl --dbname="$DATABASE_URL" smart_attendance_YYYYMMDD_HHMMSS.dump
+FLASK_APP=run.py flask db upgrade head
+```

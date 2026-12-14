@@ -1,8 +1,11 @@
 """Admin Timetable, Holiday, and Schedule Exception API routes."""
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 from flask_login import current_user
 
+from app.extensions import db
+from app.pagination import filter_and_paginate
+from app.security.audit import record_audit_log
 from app.security.authz import require_admin
 from app.timetable.services import (
     create_timetable_exception,
@@ -22,7 +25,13 @@ admin_timetable_bp = Blueprint("admin_timetable", __name__, url_prefix="/admin")
 @admin_timetable_bp.get("/timetable")
 @require_admin
 def list_timetable_route():
-    return jsonify({"items": list_timetable_entries(request.args)}), 200
+    return jsonify(
+        filter_and_paginate(
+            list_timetable_entries(request.args),
+            request.args,
+            search_fields=("className", "subjectCode", "subjectName", "teacherName", "room", "day"),
+        )
+    ), 200
 
 
 @admin_timetable_bp.post("/timetable")
@@ -48,7 +57,30 @@ def delete_timetable_route(entry_id: int):
 @admin_timetable_bp.get("/holidays")
 @require_admin
 def list_holidays_route():
-    return jsonify({"items": list_holidays()}), 200
+    paged = filter_and_paginate(list_holidays(), request.args, search_fields=("name", "description", "date"))
+    paged["weekendSettings"] = current_app.config.get("WEEKEND_POLICY", {"saturdayOff": True, "sundayOff": True})
+    return jsonify(paged), 200
+
+
+@admin_timetable_bp.put("/weekend-policy")
+@require_admin
+def update_weekend_policy_route():
+    payload = request.get_json(silent=True) or {}
+    old_policy = dict(current_app.config.get("WEEKEND_POLICY", {"saturdayOff": True, "sundayOff": True}))
+    new_policy = {
+        "saturdayOff": bool(payload.get("saturdayOff", old_policy["saturdayOff"])),
+        "sundayOff": bool(payload.get("sundayOff", old_policy["sundayOff"])),
+    }
+    current_app.config["WEEKEND_POLICY"] = new_policy
+    record_audit_log(
+        actor_user_id=current_user.id,
+        action="weekend_policy.updated",
+        entity_type="weekend_policy",
+        old_values=old_policy,
+        new_values=new_policy,
+    )
+    db.session.commit()
+    return jsonify(new_policy), 200
 
 
 @admin_timetable_bp.post("/holidays")
@@ -75,7 +107,13 @@ def delete_holiday_route(holiday_id: int):
 @require_admin
 def list_exceptions_route():
     entry_id = request.args.get("timetableEntryId", type=int)
-    return jsonify({"items": list_timetable_exceptions(entry_id)}), 200
+    return jsonify(
+        filter_and_paginate(
+            list_timetable_exceptions(entry_id),
+            request.args,
+            search_fields=("exceptionType", "reason", "exceptionDate"),
+        )
+    ), 200
 
 
 @admin_timetable_bp.post("/timetable-exceptions")

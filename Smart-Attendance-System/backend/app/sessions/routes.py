@@ -3,6 +3,7 @@
 from flask import Blueprint, jsonify, request
 from flask_login import current_user
 
+from app.pagination import filter_and_paginate
 from app.security.authz import get_authenticated_teacher, require_admin, require_roles
 from app.sessions.services import (
     activate_session,
@@ -24,7 +25,13 @@ teacher_sessions_bp = Blueprint("teacher_sessions", __name__)
 @admin_sessions_bp.get("/sessions")
 @require_admin
 def admin_list_sessions_route():
-    return jsonify({"items": list_sessions(request.args)}), 200
+    return jsonify(
+        filter_and_paginate(
+            list_sessions(request.args),
+            request.args,
+            search_fields=("className", "subjectCode", "subjectName", "teacherName", "room", "sessionDate"),
+        )
+    ), 200
 
 
 @admin_sessions_bp.post("/sessions/generate")
@@ -94,7 +101,15 @@ def admin_not_conducted_session_route(session_id: int):
 @teacher_sessions_bp.get("/teachers/me/sessions")
 @require_roles("teacher")
 def teacher_list_sessions_route():
-    return jsonify(get_teacher_sessions_payload(request.args)), 200
+    data = get_teacher_sessions_payload(request.args)
+    paged = filter_and_paginate(
+        data["items"],
+        request.args,
+        search_fields=("className", "subjectCode", "subjectName", "room", "sessionDate"),
+    )
+    data.update(paged)
+    data["assignedSessions"] = paged["items"]
+    return jsonify(data), 200
 
 
 @teacher_sessions_bp.post("/teacher/sessions")

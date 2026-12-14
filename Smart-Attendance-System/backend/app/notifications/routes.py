@@ -9,6 +9,7 @@ from app.notifications.services import (
     mark_all_notifications_read,
     mark_notification_read,
 )
+from app.pagination import filter_and_paginate
 from app.security.authz import require_admin, require_roles
 
 notifications_bp = Blueprint("notifications", __name__, url_prefix="/notifications")
@@ -18,7 +19,10 @@ notifications_bp = Blueprint("notifications", __name__, url_prefix="/notificatio
 @require_roles("admin", "teacher", "student")
 def list_notifications_route():
     unread_only = str(request.args.get("unreadOnly") or "").strip().lower() in {"1", "true", "yes"}
-    return jsonify(list_user_notifications(current_user.id, unread_only=unread_only)), 200
+    data = list_user_notifications(current_user.id, unread_only=unread_only)
+    paged = filter_and_paginate(data["items"], request.args, search_fields=("title", "message"))
+    data.update(paged)
+    return jsonify(data), 200
 
 
 @notifications_bp.post("")

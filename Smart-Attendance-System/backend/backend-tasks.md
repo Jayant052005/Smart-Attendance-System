@@ -123,15 +123,15 @@
 
 ## Phase 11: Final Verification & Release
 
-- [ ] Verify clean database migrations.
-- [ ] Add pagination and filtering across list endpoints.
-- [ ] Publish/verify API contract alignment with frontend.
-- [ ] Run unit tests.
-- [ ] Run integration tests.
-- [ ] Test all user roles.
-- [ ] Test QR attendance.
-- [ ] Test manual attendance.
-- [ ] Test reporting.
-- [ ] Verify historical data.
-- [ ] Document backup/restore and disable debug mode for production.
-- [ ] Update documentation.
+- [x] Verify clean database migrations.
+- [x] Add pagination and filtering across list endpoints.
+- [x] Publish/verify API contract alignment with frontend.
+- [x] Run unit tests.
+- [x] Run integration tests.
+- [x] Test all user roles.
+- [x] Test QR attendance.
+- [x] Test manual attendance.
+- [x] Test reporting.
+- [x] Verify historical data.
+- [x] Document backup/restore and disable debug mode for production.
+- [x] Update documentation.
