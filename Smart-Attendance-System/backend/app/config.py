@@ -33,6 +33,11 @@ class BaseConfig:
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax")
     SESSION_COOKIE_SECURE = _as_bool(os.getenv("SESSION_COOKIE_SECURE"), False)
+    REQUIRE_HTTPS = _as_bool(os.getenv("REQUIRE_HTTPS"), False)
+    MAX_CONTENT_LENGTH = int(os.getenv("MAX_CONTENT_LENGTH", str(2 * 1024 * 1024)))
+    SCAN_RATE_LIMIT_MAX = int(os.getenv("SCAN_RATE_LIMIT_MAX", "120"))
+    SCAN_FAILURE_RATE_LIMIT_MAX = int(os.getenv("SCAN_FAILURE_RATE_LIMIT_MAX", "10"))
+    SCAN_RATE_LIMIT_WINDOW = int(os.getenv("SCAN_RATE_LIMIT_WINDOW", "60"))
 
 
 class DevelopmentConfig(BaseConfig):
@@ -46,7 +51,9 @@ class TestingConfig(BaseConfig):
 
 class ProductionConfig(BaseConfig):
     DEBUG = False
+    TESTING = False
     SESSION_COOKIE_SECURE = _as_bool(os.getenv("SESSION_COOKIE_SECURE"), True)
+    REQUIRE_HTTPS = _as_bool(os.getenv("REQUIRE_HTTPS"), True)
 
 
 CONFIG_BY_NAME = {

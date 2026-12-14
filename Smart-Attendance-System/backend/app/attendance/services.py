@@ -19,6 +19,7 @@ from app.models.timetable import TimetableEntry
 from app.models.user import User
 from app.qr.services import hash_qr_credential
 from app.security.audit import record_audit_log
+from app.security.rate_limit import scan_failure_rate_limiter, scan_rate_limiter
 
 VALID_ATTENDANCE_STATUSES = {"present", "absent"}
 
@@ -94,8 +95,22 @@ def record_qr_scan(
             code="SESSION_NOT_ACTIVE",
         )
 
+    rate_window = int(current_app.config.get("SCAN_RATE_LIMIT_WINDOW", 60))
+    scan_rate_limiter.consume(
+        f"scan:{actor_teacher.id}:{session_id}",
+        max_attempts=int(current_app.config.get("SCAN_RATE_LIMIT_MAX", 120)),
+        window_seconds=rate_window,
+    )
+    fail_key = f"scan-fail:{actor_teacher.id}:{session_id}"
+    scan_failure_rate_limiter.check(
+        fail_key,
+        max_attempts=int(current_app.config.get("SCAN_FAILURE_RATE_LIMIT_MAX", 10)),
+        window_seconds=rate_window,
+    )
+
     raw_credential = str(payload.get("qrCredential") or payload.get("token") or "").strip()
     if not raw_credential:
+        scan_failure_rate_limiter.record_failure(fail_key)
         raise ApiError(
             "qrCredential is required.",
             status_code=422,
@@ -106,6 +121,15 @@ def record_qr_scan(
     credential_hash = hash_qr_credential(raw_credential)
     qr_row = StudentQRIdentifier.query.filter_by(identifier_hash=credential_hash).first()
     if not qr_row:
+        scan_failure_rate_limiter.record_failure(fail_key)
+        record_audit_log(
+            actor_user_id=actor_user_id,
+            action="attendance.qr_scan_rejected",
+            entity_type="class_session",
+            entity_id=session.id,
+            reason="INVALID_QR_CREDENTIAL",
+        )
+        db.session.commit()
         raise ApiError(
             "Unrecognized QR credential.",
             status_code=404,
@@ -113,6 +137,16 @@ def record_qr_scan(
         )
 
     if qr_row.revoked_at is not None:
+        scan_failure_rate_limiter.record_failure(fail_key)
+        record_audit_log(
+            actor_user_id=actor_user_id,
+            action="attendance.qr_scan_rejected",
+            entity_type="class_session",
+            entity_id=session.id,
+            new_values={"studentId": qr_row.student_id},
+            reason="QR_REVOKED",
+        )
+        db.session.commit()
         raise ApiError(
             "This QR credential has been revoked.",
             status_code=403,

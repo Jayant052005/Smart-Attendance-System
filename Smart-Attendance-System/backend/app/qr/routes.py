@@ -1,6 +1,6 @@
 """Student and Admin QR Identity API routes."""
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, make_response, request
 from flask_login import current_user
 
 from app.qr.services import (
@@ -21,7 +21,10 @@ admin_qr_bp = Blueprint("admin_qr", __name__, url_prefix="/admin/students")
 def get_my_qr_route():
     student = get_authenticated_student()
     result = get_student_own_qr(student.id)
-    return jsonify(result), 200
+    resp = make_response(jsonify(result), 200)
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+    resp.headers["Pragma"] = "no-cache"
+    return resp
 
 
 @admin_qr_bp.get("/<int:student_id>/qr")
