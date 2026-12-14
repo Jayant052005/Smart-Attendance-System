@@ -92,11 +92,11 @@
 
 ## Phase 8: Manual Attendance
 
-- [ ] Implement class roster endpoint.
-- [ ] Implement manual attendance submission.
-- [ ] Validate attendance status.
-- [ ] Prevent duplicate records.
-- [ ] Maintain correction history.
+- [x] Implement class roster endpoint.
+- [x] Implement manual attendance submission.
+- [x] Validate attendance status.
+- [x] Prevent duplicate records.
+- [x] Maintain correction history.
 
 ## Phase 9: Reports & Notifications
 
