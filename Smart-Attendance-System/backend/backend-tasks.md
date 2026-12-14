@@ -100,17 +100,17 @@
 
 ## Phase 9: Reports & Notifications
 
-- [ ] Student daily/monthly/subject/semester attendance reports.
-- [ ] Subject-wise report.
-- [ ] Class-wise report.
-- [ ] Teacher-wise report.
-- [ ] Admin overview analytics.
-- [ ] Monthly report.
-- [ ] Semester report.
-- [ ] Confirm attendance denominator and unmarked-student policy.
-- [ ] Excel export.
-- [ ] PDF export.
-- [ ] Implement in-app notifications (`/api/v1/notifications`).
+- [x] Student daily/monthly/subject/semester attendance reports.
+- [x] Subject-wise report.
+- [x] Class-wise report.
+- [x] Teacher-wise report.
+- [x] Admin overview analytics.
+- [x] Monthly report.
+- [x] Semester report.
+- [x] Confirm attendance denominator and unmarked-student policy.
+- [x] Excel export.
+- [x] PDF export.
+- [x] Implement in-app notifications (`/api/v1/notifications`).
 
 ## Phase 10: Audit and Security
 

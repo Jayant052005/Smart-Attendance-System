@@ -5,7 +5,9 @@ from flask import Blueprint, jsonify
 from app.academics import admin_academics_bp
 from app.attendance import teacher_attendance_bp
 from app.auth import auth_bp
+from app.notifications import notifications_bp
 from app.qr import admin_qr_bp, student_qr_bp
+from app.reports import admin_reports_bp, student_reports_bp, teacher_reports_bp
 from app.security.authz import (
     require_admin,
     require_student_ownership,
@@ -26,6 +28,10 @@ api_v1_bp.register_blueprint(teacher_portal_bp)
 api_v1_bp.register_blueprint(admin_sessions_bp)
 api_v1_bp.register_blueprint(teacher_sessions_bp)
 api_v1_bp.register_blueprint(teacher_attendance_bp)
+api_v1_bp.register_blueprint(admin_reports_bp)
+api_v1_bp.register_blueprint(teacher_reports_bp)
+api_v1_bp.register_blueprint(student_reports_bp)
+api_v1_bp.register_blueprint(notifications_bp)
 api_v1_bp.register_blueprint(admin_qr_bp)
 api_v1_bp.register_blueprint(student_qr_bp)
 
