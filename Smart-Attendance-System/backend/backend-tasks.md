@@ -79,16 +79,16 @@
 
 ## Phase 7: QR Attendance
 
-- [ ] Remove old teacher-generated QR attendance workflow.
-- [ ] Implement student QR scanning endpoint.
-- [ ] Resolve QR credential to student.
-- [ ] Verify student status.
-- [ ] Verify class membership.
-- [ ] Verify teacher authorization.
-- [ ] Verify active session.
-- [ ] Prevent duplicate scans.
-- [ ] Save attendance transactionally.
-- [ ] Return safe student display information.
+- [x] Remove old teacher-generated QR attendance workflow.
+- [x] Implement student QR scanning endpoint.
+- [x] Resolve QR credential to student.
+- [x] Verify student status.
+- [x] Verify class membership.
+- [x] Verify teacher authorization.
+- [x] Verify active session.
+- [x] Prevent duplicate scans.
+- [x] Save attendance transactionally.
+- [x] Return safe student display information.
 
 ## Phase 8: Manual Attendance
 
