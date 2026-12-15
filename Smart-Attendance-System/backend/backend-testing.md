@@ -21,15 +21,15 @@
 
 ## 3. QR Generation Tests
 
-- [ ] New student receives a QR identity.
-- [ ] Different students receive different credentials.
-- [ ] QR credential is not predictable.
-- [ ] Raw credential is not stored in logs.
-- [ ] QR payload contains no personal details.
-- [ ] Existing students receive credentials through migration.
-- [ ] Repeated migration does not create duplicates.
-- [ ] Revoked QR credentials cannot be used.
-- [ ] QR rotation invalidates the old credential.
+- [x] New student receives a QR identity.
+- [x] Different students receive different credentials.
+- [x] QR credential is not predictable.
+- [x] Raw credential is not stored in logs.
+- [x] QR payload contains no personal details.
+- [x] Existing students receive credentials through migration.
+- [x] Repeated migration does not create duplicates.
+- [x] Revoked QR credentials cannot be used.
+- [x] QR rotation invalidates the old credential.
 
 ## 4. Student Portal Tests
 

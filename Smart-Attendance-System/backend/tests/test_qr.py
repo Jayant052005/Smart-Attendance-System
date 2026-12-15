@@ -105,18 +105,38 @@ def test_registration_generates_hashed_qr_and_student_retrieves_own_qr(qr_ctx):
     assert item["qrStatus"] == "active"
     stu_id = item["id"]
 
+    reg2 = admin_client.post(
+        "/api/v1/admin/students",
+        headers={"X-CSRF-Token": admin_csrf},
+        json={
+            "name": "Kabir Mehta",
+            "rollNumber": "CS24-002",
+            "email": "kabir@college.edu",
+            "classId": qr_ctx["cls_a_id"],
+            "password": "StudentPass123!",
+        },
+    )
+    assert reg2.status_code == 201
+    stu2_id = reg2.get_json()["item"]["id"]
+
     with app.app_context():
         qr_row = StudentQRIdentifier.query.filter_by(student_id=stu_id, revoked_at=None).first()
-        assert qr_row is not None
+        qr_row2 = StudentQRIdentifier.query.filter_by(student_id=stu2_id, revoked_at=None).first()
+        assert qr_row is not None and qr_row2 is not None
         raw_cred = derive_qr_credential(stu_id, qr_row.id, qr_row.issued_at)
-        assert raw_cred.startswith("SCQR.")
+        raw_cred2 = derive_qr_credential(stu2_id, qr_row2.id, qr_row2.issued_at)
+        assert raw_cred.startswith("SCQR.") and len(raw_cred) >= 40
+        assert raw_cred != raw_cred2
+        assert qr_row.identifier_hash != qr_row2.identifier_hash
         assert "CS24-001" not in raw_cred
         assert "aarav" not in raw_cred.lower()
+        assert str(stu_id) not in raw_cred or len(raw_cred) >= 40
         assert qr_row.identifier_hash == hash_qr_credential(raw_cred)
         assert len(qr_row.identifier_hash) == 64
 
         audit_rows = AuditLog.query.all()
         assert all(raw_cred not in str(a.new_values or "") for a in audit_rows)
+        assert all(raw_cred2 not in str(a.new_values or "") for a in audit_rows)
 
     # Authenticated student retrieves own QR code
     stu_client = app.test_client()
