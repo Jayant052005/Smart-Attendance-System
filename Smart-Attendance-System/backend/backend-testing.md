@@ -40,70 +40,70 @@
 
 ## 5. Teacher Authorization Tests
 
-- [ ] Teacher sees assigned classes only.
-- [ ] Teacher can start an assigned class session.
-- [ ] Teacher cannot start an unassigned class session.
-- [ ] Teacher cannot view another teacher's attendance.
-- [ ] Changing a frontend class ID does not bypass permissions.
-- [ ] Unauthorized requests return 403 or an appropriate non-disclosing response.
+- [x] Teacher sees assigned classes only.
+- [x] Teacher can start an assigned class session.
+- [x] Teacher cannot start an unassigned class session.
+- [x] Teacher cannot view another teacher's attendance.
+- [x] Changing a frontend class ID does not bypass permissions.
+- [x] Unauthorized requests return 403 or an appropriate non-disclosing response.
 
 ## 6. QR Attendance Tests
 
-- [ ] Valid QR scan marks student Present.
-- [ ] Invalid QR is rejected.
-- [ ] Unknown QR is rejected.
-- [ ] Revoked QR is rejected.
-- [ ] Inactive student is rejected.
-- [ ] Wrong-class student is rejected.
-- [ ] Unauthorized teacher scan is rejected.
-- [ ] Closed session rejects scans.
-- [ ] Duplicate scan is rejected or reported as already recorded.
-- [ ] Concurrent duplicate scans create only one record.
+- [x] Valid QR scan marks student Present.
+- [x] Invalid QR is rejected.
+- [x] Unknown QR is rejected.
+- [x] Revoked QR is rejected.
+- [x] Inactive student is rejected.
+- [x] Wrong-class student is rejected.
+- [x] Unauthorized teacher scan is rejected.
+- [x] Closed session rejects scans.
+- [x] Duplicate scan is rejected or reported as already recorded.
+- [x] Concurrent duplicate scans create only one record.
 
 ## 7. Manual Attendance Tests
 
-- [ ] Teacher can retrieve authorized roster.
-- [ ] Teacher can mark attendance manually.
-- [ ] Invalid status is rejected.
-- [ ] Duplicate record is prevented.
-- [ ] Corrections require a reason.
-- [ ] Correction history is retained.
+- [x] Teacher can retrieve authorized roster.
+- [x] Teacher can mark attendance manually.
+- [x] Invalid status is rejected.
+- [x] Duplicate record is prevented.
+- [x] Corrections require a reason.
+- [x] Correction history is retained.
 
 ## 8. Session Tests
 
-- [ ] Session can be started by an authorized teacher.
-- [ ] Session can be closed.
-- [ ] Closed session rejects new attendance.
-- [ ] Cancelled session is not treated as absence.
-- [ ] Not-conducted session requires a reason.
-- [ ] Session is associated with correct class, subject and teacher.
+- [x] Session can be started by an authorized teacher.
+- [x] Session can be closed.
+- [x] Closed session rejects new attendance.
+- [x] Cancelled session is not treated as absence.
+- [x] Not-conducted session requires a reason.
+- [x] Session is associated with correct class, subject and teacher.
 
 ## 9. Reporting Tests
 
-- [ ] Student report contains only personal records.
-- [ ] Teacher report contains only assigned classes.
-- [ ] Admin report can aggregate authorized institutional data.
-- [ ] Cancelled sessions are excluded from absence calculations.
-- [ ] Report totals match database records.
-- [ ] Exported reports contain correct data.
+- [x] Student report contains only personal records.
+- [x] Teacher report contains only assigned classes.
+- [x] Admin report can aggregate authorized institutional data.
+- [x] Cancelled sessions are excluded from absence calculations.
+- [x] Report totals match database records.
+- [x] Exported reports contain correct data.
 
 ## 10. Data Integrity Tests
 
-- [ ] Foreign keys work.
-- [ ] Unique constraints work.
-- [ ] Transactions roll back on failure.
-- [ ] Attendance history survives QR rotation.
-- [ ] Attendance history survives student transfer.
-- [ ] No duplicate attendance exists for a student/session.
+- [x] Foreign keys work.
+- [x] Unique constraints work.
+- [x] Transactions roll back on failure.
+- [x] Attendance history survives QR rotation.
+- [x] Attendance history survives student transfer.
+- [x] No duplicate attendance exists for a student/session.
 
 ## 11. Acceptance Criteria
 
 The backend is accepted only when:
-- QR generation is automatic.
-- Student QR retrieval is private.
-- Teacher-side scanning works.
-- Teacher class-wise authorization is enforced.
-- Attendance is recorded exactly once.
-- Manual attendance remains available.
-- Historical attendance is preserved.
-- Existing portal functionality remains operational.
+- [x] QR generation is automatic.
+- [x] Student QR retrieval is private.
+- [x] Teacher-side scanning works.
+- [x] Teacher class-wise authorization is enforced.
+- [x] Attendance is recorded exactly once.
+- [x] Manual attendance remains available.
+- [x] Historical attendance is preserved.
+- [x] Existing portal functionality remains operational.
