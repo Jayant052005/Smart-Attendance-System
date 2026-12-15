@@ -33,10 +33,10 @@
 
 ## 4. Student Portal Tests
 
-- [ ] Student can retrieve their own QR code.
-- [ ] Student cannot retrieve another student's QR code.
-- [ ] Student cannot submit attendance directly.
-- [ ] Student can view only personal attendance records.
+- [x] Student can retrieve their own QR code.
+- [x] Student cannot retrieve another student's QR code.
+- [x] Student cannot submit attendance directly.
+- [x] Student can view only personal attendance records.
 
 ## 5. Teacher Authorization Tests
 
