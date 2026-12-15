@@ -12,12 +12,12 @@
 
 ## 2. Student Management Tests
 
-- [ ] Super Admin can register students.
-- [ ] Invalid student data is rejected.
-- [ ] Duplicate roll numbers are handled according to institutional rules.
-- [ ] Student classification is correct.
-- [ ] Student transfer preserves historical enrollment.
-- [ ] Student deactivation preserves attendance history.
+- [x] Super Admin can register students.
+- [x] Invalid student data is rejected.
+- [x] Duplicate roll numbers are handled according to institutional rules.
+- [x] Student classification is correct.
+- [x] Student transfer preserves historical enrollment.
+- [x] Student deactivation preserves attendance history.
 
 ## 3. QR Generation Tests
 
