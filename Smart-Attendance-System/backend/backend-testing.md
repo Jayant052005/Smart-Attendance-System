@@ -71,30 +71,30 @@
 
 ## 8. Session Tests
 
-- [ ] Session can be started by an authorized teacher.
-- [ ] Session can be closed.
-- [ ] Closed session rejects new attendance.
-- [ ] Cancelled session is not treated as absence.
-- [ ] Not-conducted session requires a reason.
-- [ ] Session is associated with correct class, subject and teacher.
+- [x] Session can be started by an authorized teacher.
+- [x] Session can be closed.
+- [x] Closed session rejects new attendance.
+- [x] Cancelled session is not treated as absence.
+- [x] Not-conducted session requires a reason.
+- [x] Session is associated with correct class, subject and teacher.
 
 ## 9. Reporting Tests
 
-- [ ] Student report contains only personal records.
-- [ ] Teacher report contains only assigned classes.
-- [ ] Admin report can aggregate authorized institutional data.
-- [ ] Cancelled sessions are excluded from absence calculations.
-- [ ] Report totals match database records.
-- [ ] Exported reports contain correct data.
+- [x] Student report contains only personal records.
+- [x] Teacher report contains only assigned classes.
+- [x] Admin report can aggregate authorized institutional data.
+- [x] Cancelled sessions are excluded from absence calculations.
+- [x] Report totals match database records.
+- [x] Exported reports contain correct data.
 
 ## 10. Data Integrity Tests
 
-- [ ] Foreign keys work.
-- [ ] Unique constraints work.
-- [ ] Transactions roll back on failure.
-- [ ] Attendance history survives QR rotation.
-- [ ] Attendance history survives student transfer.
-- [ ] No duplicate attendance exists for a student/session.
+- [x] Foreign keys work.
+- [x] Unique constraints work.
+- [x] Transactions roll back on failure.
+- [x] Attendance history survives QR rotation.
+- [x] Attendance history survives student transfer.
+- [x] No duplicate attendance exists for a student/session.
 
 ## 11. Acceptance Criteria
 
