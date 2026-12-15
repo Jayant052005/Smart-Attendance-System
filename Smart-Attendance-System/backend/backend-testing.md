@@ -3,12 +3,12 @@
 
 ## 1. Authentication Tests
 
-- [ ] Valid login succeeds.
-- [ ] Invalid password is rejected.
-- [ ] Inactive user cannot log in.
-- [ ] Logout invalidates the session.
-- [ ] Protected routes reject unauthenticated requests.
-- [ ] Role restrictions are enforced.
+- [x] Valid login succeeds.
+- [x] Invalid password is rejected.
+- [x] Inactive user cannot log in.
+- [x] Logout invalidates the session.
+- [x] Protected routes reject unauthenticated requests.
+- [x] Role restrictions are enforced.
 
 ## 2. Student Management Tests
 

@@ -136,16 +136,31 @@ def test_invalid_password_and_inactive_user_rejected(app_ctx):
 def test_role_and_record_level_authorization(app_ctx):
     client = app_ctx["app"].test_client()
 
-    # Student cannot access admin endpoint or another student's record
+    # Protected routes reject unauthenticated requests across all roles
+    assert client.get("/api/v1/admin/auth-check").status_code == 401
+    assert client.get("/api/v1/admin/students").status_code == 401
+    assert client.get("/api/v1/teachers/me/classes").status_code == 401
+    assert client.get("/api/v1/teacher/sessions").status_code == 401
+    assert client.get("/api/v1/student/me/qr").status_code == 401
+    assert client.get("/api/v1/notifications").status_code == 401
+
+    # Role mismatch on login is rejected
+    mismatch = _login(client, "stu1@college.edu", "StudentPass123!", role="admin")
+    assert mismatch.status_code == 403
+
+    # Student cannot access admin or teacher endpoints, nor another student's record
     _login(client, "stu1@college.edu", "StudentPass123!")
     assert client.get("/api/v1/admin/auth-check").status_code == 403
+    assert client.get("/api/v1/teachers/me/classes").status_code == 403
     assert client.get(f"/api/v1/student/{app_ctx['stu1_id']}/auth-check").status_code == 200
     assert client.get(f"/api/v1/student/{app_ctx['stu2_id']}/auth-check").status_code == 403
 
-    # Teacher can access assigned class A, forbidden on unassigned class B
+    # Teacher can access assigned class A, forbidden on unassigned class B, admin, and student routes
     _login(client, "TCH-014", "TeacherPass123!")
     assert client.get(f"/api/v1/teachers/me/classes/{app_ctx['cls_a_id']}/auth-check").status_code == 200
     assert client.get(f"/api/v1/teachers/me/classes/{app_ctx['cls_b_id']}/auth-check").status_code == 403
+    assert client.get("/api/v1/admin/auth-check").status_code == 403
+    assert client.get("/api/v1/student/me/qr").status_code == 403
 
     # Admin can access admin endpoint
     _login(client, "admin@college.edu", "AdminPass123!")
