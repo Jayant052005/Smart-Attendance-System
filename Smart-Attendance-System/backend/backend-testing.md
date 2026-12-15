@@ -99,11 +99,11 @@
 ## 11. Acceptance Criteria
 
 The backend is accepted only when:
-- QR generation is automatic.
-- Student QR retrieval is private.
-- Teacher-side scanning works.
-- Teacher class-wise authorization is enforced.
-- Attendance is recorded exactly once.
-- Manual attendance remains available.
-- Historical attendance is preserved.
-- Existing portal functionality remains operational.
+- [x] QR generation is automatic.
+- [x] Student QR retrieval is private.
+- [x] Teacher-side scanning works.
+- [x] Teacher class-wise authorization is enforced.
+- [x] Attendance is recorded exactly once.
+- [x] Manual attendance remains available.
+- [x] Historical attendance is preserved.
+- [x] Existing portal functionality remains operational.
