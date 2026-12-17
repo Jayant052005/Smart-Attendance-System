@@ -155,6 +155,11 @@ def save_department(dept_id: int | None, payload: dict, actor_user_id: int) -> d
     if dup_q.first():
         raise ApiError("Department name or code already exists.", status_code=409, code="DUPLICATE_DEPARTMENT")
 
+    if "status" in payload:
+        is_active = str(payload["status"]).strip().lower() == "active"
+    else:
+        is_active = bool(payload.get("isActive", True))
+
     if dept_id is not None:
         dept = db.session.get(Department, dept_id)
         if not dept:
@@ -162,12 +167,12 @@ def save_department(dept_id: int | None, payload: dict, actor_user_id: int) -> d
         old_snap = serialize_department(dept)
         dept.name = name
         dept.code = code
-        if "isActive" in payload:
-            dept.is_active = bool(payload["isActive"])
+        if "isActive" in payload or "status" in payload:
+            dept.is_active = is_active
         action = "department.updated"
     else:
         old_snap = None
-        dept = Department(name=name, code=code, is_active=bool(payload.get("isActive", True)))
+        dept = Department(name=name, code=code, is_active=is_active)
         db.session.add(dept)
         db.session.flush()
         action = "department.created"
@@ -232,6 +237,11 @@ def save_program(prog_id: int | None, payload: dict, actor_user_id: int) -> dict
     if dup_q.first():
         raise ApiError("Program code already exists.", status_code=409, code="DUPLICATE_PROGRAM")
 
+    if "status" in payload:
+        is_active = str(payload["status"]).strip().lower() == "active"
+    else:
+        is_active = bool(payload.get("isActive", True))
+
     if prog_id is not None:
         prog = db.session.get(Program, prog_id)
         if not prog:
@@ -240,8 +250,8 @@ def save_program(prog_id: int | None, payload: dict, actor_user_id: int) -> dict
         prog.name = name
         prog.code = code
         prog.department_id = dept_id
-        if "isActive" in payload:
-            prog.is_active = bool(payload["isActive"])
+        if "isActive" in payload or "status" in payload:
+            prog.is_active = is_active
         action = "program.updated"
     else:
         old_snap = None
@@ -249,7 +259,7 @@ def save_program(prog_id: int | None, payload: dict, actor_user_id: int) -> dict
             name=name,
             code=code,
             department_id=dept_id,
-            is_active=bool(payload.get("isActive", True)),
+            is_active=is_active,
         )
         db.session.add(prog)
         db.session.flush()

@@ -87,8 +87,11 @@ def resolve_academic_class(payload: dict) -> AcademicClass:
             )
         )
         if dept:
-            prog_q = prog_q.filter(Program.department_id == dept.id)
-        prog = prog_q.first()
+            prog = prog_q.filter(Program.department_id == dept.id).first()
+            if not prog:
+                prog = prog_q.filter(Program.department_id.is_(None)).first()
+        else:
+            prog = prog_q.first()
 
     term = None
     if term_id:
