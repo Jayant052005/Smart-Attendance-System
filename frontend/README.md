@@ -29,6 +29,6 @@ Configuration lives in `assets/js/config.js` (`APP_CONFIG`):
 - You can override runtime settings before scripts load via `window.__SC_CONFIG__ = { useMockData: false, apiBaseUrl: "https://your-api.example/api/v1" }`.
 
 ## Known Limitations
-- **Backend Dependency:** The `backend/` directory is not implemented yet; live persistence, authentication/session cookies, authoritative percentages, and server-side exports require the Flask/PostgreSQL backend defined in `api-contract.md`.
+- **Backend Integration:** By default on `localhost`, the frontend uses development mock data (`APP_CONFIG.useMockData: true`). Configure `window.__SC_CONFIG__` with `useMockData: false` and `apiBaseUrl: "http://127.0.0.1:5000/api/v1"` to connect to the Flask backend in `../backend/`.
 - **HTTPS Requirement for Camera:** Browser camera access (`navigator.mediaDevices.getUserMedia`) for Teacher QR scanning requires `localhost` or an HTTPS deployment.
 - **Manual/Live QA Pending:** Cross-browser mobile/tablet viewport testing, live HTTPS camera permission testing, and product-owner sign-off remain open before production release.
