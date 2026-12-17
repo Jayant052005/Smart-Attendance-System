@@ -116,7 +116,7 @@ function buildHeader(roleMeta, user, { onLogout, onNotifications } = {}) {
     if (typeof onLogout === "function") {
       onLogout();
     } else {
-      window.location.href = "login.html";
+      window.location.replace("login.html");
     }
   });
 

@@ -181,7 +181,7 @@ export async function apiRequest(endpoint, options = {}) {
       const err = new ApiError(message, response.status, payload && typeof payload === "object" ? payload : null);
 
       if (err.isUnauthorized && redirectOn401 && !window.location.pathname.endsWith("/login.html")) {
-        window.location.href = "login.html?reason=session-expired";
+        window.location.replace("login.html?reason=session-expired");
       }
 
       throw err;
@@ -219,7 +219,7 @@ export async function apiDownloadFile(endpoint, fallbackFilename = "export.csv")
 
     if (!response.ok) {
       if (response.status === 401 && !window.location.pathname.endsWith("/login.html")) {
-        window.location.href = "login.html?reason=session-expired";
+        window.location.replace("login.html?reason=session-expired");
       }
       throw new ApiError(
         response.status === 403

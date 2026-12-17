@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -28,11 +28,17 @@
       </div>
       <div class="mb-4">
         <label for="password" class="form-label">Password</label>
-        <input id="password" name="password" type="password" class="form-control sc-touch-target"
-               placeholder="Enter password" autocomplete="current-password" required>
-        <div class="invalid-feedback">Please enter your password.</div>
+        <div class="input-group has-validation">
+          <input id="password" name="password" type="password" class="form-control sc-touch-target"
+                 placeholder="Enter password" autocomplete="current-password" required>
+          <button type="button" id="togglePasswordBtn" class="btn btn-outline-secondary sc-touch-target"
+                  aria-label="Hover or click to show password" aria-pressed="false" title="Hover to view password">
+            <i class="bi bi-eye" aria-hidden="true"></i>
+          </button>
+          <div class="invalid-feedback">Please enter your password.</div>
+        </div>
       </div>
-      <button type="submit" class="btn btn-primary w-100 sc-touch-target">Sign In (Preview)</button>
+      <button type="submit" class="btn btn-primary w-100 sc-touch-target">Sign In</button>
     </form>
     <div class="text-center mt-3">
       <a href="../index.html" class="sc-label-muted">Back to Portal Selection</a>

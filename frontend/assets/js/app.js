@@ -13,13 +13,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   const { role, page } = document.body.dataset;
   if (!role || !page) return;
 
+  const mainEl = document.getElementById("sc-page-content");
+  if (!APP_CONFIG.useMockData && mainEl) {
+    mainEl.classList.add("d-none");
+  }
+
   let user = null;
   try {
     user = await getCurrentUser(role);
   } catch (err) {
     mountAppShell({ role, activePage: page, user: null });
-    const mainEl = document.getElementById("sc-page-content");
     if (err.status === 403 && mainEl) {
+      mainEl.classList.remove("d-none");
       renderErrorState(mainEl, "Access denied. Your account does not have permission for this portal.");
     }
     return;
@@ -27,11 +32,15 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (!APP_CONFIG.useMockData && user && user.role && user.role !== role) {
     mountAppShell({ role, activePage: page, user });
-    const mainEl = document.getElementById("sc-page-content");
     if (mainEl) {
+      mainEl.classList.remove("d-none");
       renderErrorState(mainEl, "Access denied. Signed-in role does not match this portal.");
     }
     return;
+  }
+
+  if (mainEl) {
+    mainEl.classList.remove("d-none");
   }
 
   mountAppShell({
@@ -58,8 +67,30 @@ document.addEventListener("DOMContentLoaded", async () => {
       } catch {
         // Proceed to login screen even if session already expired
       } finally {
-        window.location.href = "login.html";
+        window.location.replace("login.html");
       }
     }
   });
+});
+
+// Prevent accessing cached portal pages via browser Back/Forward after logout
+window.addEventListener("pageshow", async (event) => {
+  const { role } = document.body.dataset;
+  const navEntry = typeof performance !== "undefined" ? performance.getEntriesByType("navigation")?.[0] : null;
+  const isBackForward = event.persisted || navEntry?.type === "back_forward";
+  if (!role || APP_CONFIG.useMockData || !isBackForward) return;
+
+  const mainEl = document.getElementById("sc-page-content");
+  if (mainEl) mainEl.classList.add("d-none");
+
+  try {
+    const user = await getCurrentUser(role);
+    if (!user || (user.role && user.role !== role)) {
+      window.location.replace("login.html?reason=session-expired");
+      return;
+    }
+    if (mainEl) mainEl.classList.remove("d-none");
+  } catch {
+    window.location.replace("login.html?reason=session-expired");
+  }
 });

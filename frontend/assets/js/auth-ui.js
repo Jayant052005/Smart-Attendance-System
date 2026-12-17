@@ -15,9 +15,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const userIdInput = document.getElementById("userId");
   const passwordInput = document.getElementById("password");
+  const togglePasswordBtn = document.getElementById("togglePasswordBtn");
   const submitBtn = form.querySelector('button[type="submit"]');
   const errorBanner = document.getElementById("sc-login-error");
   const role = form.dataset.role || "student";
+
+  if (passwordInput && togglePasswordBtn) {
+    let pinnedVisible = false;
+    const icon = togglePasswordBtn.querySelector("i");
+
+    const setPasswordVisible = (visible) => {
+      passwordInput.type = visible ? "text" : "password";
+      if (icon) {
+        icon.className = visible ? "bi bi-eye-slash" : "bi bi-eye";
+      }
+      togglePasswordBtn.setAttribute("aria-pressed", String(visible));
+    };
+
+    togglePasswordBtn.addEventListener("pointerenter", () => {
+      if (!pinnedVisible) setPasswordVisible(true);
+    });
+
+    togglePasswordBtn.addEventListener("pointerleave", () => {
+      if (!pinnedVisible) setPasswordVisible(false);
+    });
+
+    togglePasswordBtn.addEventListener("click", () => {
+      pinnedVisible = !pinnedVisible;
+      setPasswordVisible(pinnedVisible);
+    });
+  }
 
   const params = new URLSearchParams(window.location.search);
   if (params.get("reason") === "session-expired" && errorBanner) {

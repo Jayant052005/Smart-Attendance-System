@@ -209,6 +209,8 @@ def get_classes_overview_route():
         {
             "classes": list_classes(),
             "semesters": list_terms(),
+            "departments": list_departments(),
+            "programs": list_programs(),
             "teachers": teachers_res["items"],
             "subjects": list_subjects(),
             "assignments": list_assignments({}),

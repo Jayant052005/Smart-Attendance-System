@@ -587,7 +587,7 @@ async function initStudents() {
   };
 
   const load = async () => {
-    renderLoadingState(tableHost, 4);
+    if (!table) renderLoadingState(tableHost, 4);
     try {
       const data = await getAdminStudents();
       students = (data.items || []).map((s) => ({ ...s }));
@@ -967,7 +967,7 @@ async function initTeachers() {
   };
 
   const load = async () => {
-    renderLoadingState(tableHost, 4);
+    if (!table) renderLoadingState(tableHost, 4);
     try {
       const data = await getAdminTeachers();
       teachers = (data.items || []).map((t) => ({ ...t }));
@@ -1068,6 +1068,7 @@ async function initClassesAndAssignments() {
   const saveAssignmentBtn = document.getElementById("saveAssignmentBtn");
 
   let classes = [];
+  let programs = [];
   let semesters = [];
   let teachers = [];
   let subjects = [];
@@ -1112,8 +1113,9 @@ async function initClassesAndAssignments() {
             label: "Edit",
             variant: "outline-primary",
             onClick: () => {
+              const matchedProg = programs.find((p) => p.name === row.programme || String(p.id) === String(row.programId));
               classEditId.value = row.id;
-              programmeInput.value = row.programme;
+              programmeInput.value = matchedProg ? matchedProg.name : (row.programme || "");
               semesterInput.value = row.semester;
               batchInput.value = row.batch;
               capacityInput.value = String(row.capacity);
@@ -1220,25 +1222,31 @@ async function initClassesAndAssignments() {
   };
 
   const load = async () => {
-    renderLoadingState(classesTableHost, 4);
-    renderLoadingState(assignTableHost, 4);
+    if (!classesTable) renderLoadingState(classesTableHost, 4);
+    if (!assignTable) renderLoadingState(assignTableHost, 4);
     try {
       const data = await getAdminClassesAndAssignments();
       classes = (data.classes || []).map((c) => ({ ...c }));
+      programs = (data.programs || []).map((p) => ({ ...p }));
       semesters = data.semesters || [];
       teachers = data.teachers || [];
       subjects = data.subjects || [];
       assignments = (data.assignments || []).map((a) => ({ ...a }));
 
-      populateSelect(semesterInput, semesters, "Select semester...", (s) => s.id, (s) => s.name);
+      const activePrograms = programs.filter((p) => String(p.status).toLowerCase() !== "inactive");
+      const progNames = activePrograms.length
+        ? activePrograms.map((p) => p.name)
+        : [...new Set(classes.map((c) => c.programme).filter(Boolean))];
+      populateSelect(programmeInput, progNames, "Select course / programme...", (name) => name, (name) => name);
+      populateSelect(semesterInput, semesters.filter((s) => String(s.status).toLowerCase() !== "inactive"), "Select semester...", (s) => s.id, (s) => s.name);
       populateSelect(
         assignTeacherSelect,
-        teachers.filter((t) => t.status === "Active"),
+        teachers.filter((t) => String(t.status).toLowerCase() === "active"),
         "Select teacher...",
         (t) => t.id,
-        (t) => `${t.name} (${t.department})`
+        (t) => `${t.name} (${t.department || "General"})`
       );
-      populateSelect(assignSubjectSelect, subjects, "Select subject...", (s) => s.code, (s) => `${s.code} — ${s.name}`);
+      populateSelect(assignSubjectSelect, subjects.filter((s) => String(s.status).toLowerCase() !== "inactive"), "Select subject...", (s) => s.code, (s) => `${s.code} — ${s.name}`);
       syncClassDropdown();
       renderClasses();
       renderAssignments();
@@ -1275,9 +1283,13 @@ async function initClassesAndAssignments() {
     setFormPending(saveClassBtn, true, "Saving...");
     try {
       const semObj = semesters.find((s) => String(s.id) === String(semesterInput.value));
+      const progObj = programs.find((p) => p.name === programmeInput.value || String(p.id) === String(programmeInput.value));
       const payload = {
         programme: programmeInput.value.trim(),
+        programId: progObj ? progObj.id : undefined,
+        departmentId: progObj?.departmentId || undefined,
         semester: semesterInput.value,
+        termId: semesterInput.value,
         semesterLabel: semObj ? semObj.name : semesterInput.value,
         batch,
         capacity: Number(capacityInput.value)
@@ -1411,6 +1423,10 @@ async function initSubjectsAndSemesters() {
   let semestersTable = null;
 
   const syncCatalogDropdowns = () => {
+    const prevDept = programDeptInput?.value || "";
+    const prevProg = subjectProgramInput?.value || "";
+    const prevSem = subjectSemesterInput?.value || "";
+
     populateSelect(
       programDeptInput,
       departments.filter((d) => String(d.status).toLowerCase() === "active"),
@@ -1425,13 +1441,18 @@ async function initSubjectsAndSemesters() {
       (p) => p.id,
       (p) => `${p.name} (${p.code})`
     );
+    const activeSemesters = semesters.filter((s) => String(s.status).toLowerCase() !== "inactive");
     populateSelect(
       subjectSemesterInput,
-      semesters,
-      "Select semester...",
+      activeSemesters.length ? activeSemesters : semesters,
+      activeSemesters.length ? "Select semester..." : "Add a semester first in the Semesters tab",
       (s) => s.id,
       (s) => `${s.name} (${s.academicYear})`
     );
+
+    if (programDeptInput && prevDept) programDeptInput.value = prevDept;
+    if (subjectProgramInput && prevProg) subjectProgramInput.value = prevProg;
+    if (subjectSemesterInput && prevSem) subjectSemesterInput.value = prevSem;
   };
 
   const resetDepartmentForm = () => {
@@ -1739,10 +1760,10 @@ async function initSubjectsAndSemesters() {
   };
 
   const load = async () => {
-    renderLoadingState(subjectsHost, 4);
-    renderLoadingState(semestersHost, 4);
-    if (deptsHost) renderLoadingState(deptsHost, 3);
-    if (programsHost) renderLoadingState(programsHost, 3);
+    if (!subjectsTable) renderLoadingState(subjectsHost, 4);
+    if (!semestersTable) renderLoadingState(semestersHost, 4);
+    if (deptsHost && !deptsTable) renderLoadingState(deptsHost, 3);
+    if (programsHost && !programsTable) renderLoadingState(programsHost, 3);
     try {
       const data = await getAdminSubjectsAndSemesters();
       departments = (data.departments || []).map((d) => ({ ...d }));
@@ -1805,8 +1826,12 @@ async function initSubjectsAndSemesters() {
         showToast({ title: "Department Added", message: `${saved.name} added.`, type: "success" });
       }
       resetDepartmentForm();
-      syncCatalogDropdowns();
-      renderDepartments();
+      if (!APP_CONFIG.useMockData) {
+        await load();
+      } else {
+        syncCatalogDropdowns();
+        renderDepartments();
+      }
     } catch (err) {
       handleApiError(err, { form: deptForm, title: "Save Failed" });
     } finally {
@@ -1851,8 +1876,12 @@ async function initSubjectsAndSemesters() {
         showToast({ title: "Course Added", message: `${saved.name} added.`, type: "success" });
       }
       resetProgramForm();
-      syncCatalogDropdowns();
-      renderPrograms();
+      if (!APP_CONFIG.useMockData) {
+        await load();
+      } else {
+        syncCatalogDropdowns();
+        renderPrograms();
+      }
     } catch (err) {
       handleApiError(err, { form: programForm, title: "Save Failed" });
     } finally {
@@ -1871,10 +1900,12 @@ async function initSubjectsAndSemesters() {
 
     const code = subjectCodeInput.value.trim().toUpperCase();
     const dupCode = subjects.some(
-      (s) => String(s.id) !== String(subjectEditId.value) && String(s.code || "").toLowerCase() === code.toLowerCase()
+      (s) => String(s.id) !== String(subjectEditId.value)
+        && String(s.code || "").toLowerCase() === code.toLowerCase()
+        && String(s.termId ?? s.semester ?? "") === String(subjectSemesterInput.value || "")
     );
     if (dupCode) {
-      showFieldError(subjectCodeInput, "A subject with this code already exists.");
+      showFieldError(subjectCodeInput, "A subject with this code already exists in the selected semester.");
       notifyInvalidForm(subjectForm);
       return;
     }
@@ -1900,7 +1931,11 @@ async function initSubjectsAndSemesters() {
         showToast({ title: "Subject Added", message: `${payload.code} added.`, type: "success" });
       }
       resetSubjectForm();
-      renderSubjects();
+      if (!APP_CONFIG.useMockData) {
+        await load();
+      } else {
+        renderSubjects();
+      }
     } catch (err) {
       handleApiError(err, { form: subjectForm, title: "Save Failed" });
     } finally {
@@ -1948,8 +1983,12 @@ async function initSubjectsAndSemesters() {
         showToast({ title: "Semester Added", message: `${payload.name} added.`, type: "success" });
       }
       resetSemesterForm();
-      syncCatalogDropdowns();
-      renderSemesters();
+      if (!APP_CONFIG.useMockData) {
+        await load();
+      } else {
+        syncCatalogDropdowns();
+        renderSemesters();
+      }
     } catch (err) {
       handleApiError(err, { form: semesterForm, title: "Save Failed" });
     } finally {
@@ -2085,7 +2124,7 @@ async function initTimetable() {
   };
 
   const load = async () => {
-    renderLoadingState(tableHost, 4);
+    if (!table) renderLoadingState(tableHost, 4);
     try {
       const data = await getAdminTimetable();
       slots = (data.items || []).map((s) => ({ ...s }));
@@ -2278,7 +2317,7 @@ async function initHolidays() {
   };
 
   const load = async () => {
-    renderLoadingState(tableHost, 4);
+    if (!table) renderLoadingState(tableHost, 4);
     try {
       const data = await getAdminHolidays();
       const weekend = data.weekendSettings || { saturdayOff: true, sundayOff: true };
