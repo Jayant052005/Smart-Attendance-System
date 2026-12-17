@@ -48,24 +48,26 @@ def resolve_academic_class(payload: dict) -> AcademicClass:
     or academic classification fields (department, program, semester/term, section).
     """
     class_id = payload.get("classId") or payload.get("targetClassId")
-    if class_id is not None:
+    if class_id is not None and str(class_id).strip().isdigit():
         cls = db.session.get(AcademicClass, int(class_id))
         if not cls or not cls.is_active:
             raise ApiError("Target class not found or inactive.", status_code=404, code="NOT_FOUND")
         return cls
 
-    dept_id = payload.get("departmentId")
-    dept_code = (payload.get("departmentCode") or payload.get("department") or "").strip()
-    prog_id = payload.get("programId")
-    prog_code = (payload.get("programCode") or payload.get("program") or "").strip()
-    term_id = payload.get("termId")
+    dept_id = _parse_int(payload.get("departmentId"), "departmentId")
+    dept_code = str(payload.get("departmentCode") or payload.get("department") or "").strip()
+    prog_id = _parse_int(payload.get("programId"), "programId")
+    prog_code = str(payload.get("programCode") or payload.get("program") or "").strip()
+    term_id = _parse_int(payload.get("termId"), "termId")
     semester = payload.get("semester") or payload.get("semesterNumber")
-    academic_year = (payload.get("academicYear") or "").strip()
-    section = (payload.get("section") or "A").strip()
+    academic_year = str(payload.get("academicYear") or payload.get("academicSession") or "").strip()
+    raw_section = str(payload.get("section") or "A").strip()
+    section = raw_section[8:].strip() if raw_section.lower().startswith("section ") else raw_section
+    section = section or "A"
 
     dept = None
     if dept_id:
-        dept = db.session.get(Department, int(dept_id))
+        dept = db.session.get(Department, dept_id)
     elif dept_code:
         dept = Department.query.filter(
             or_(
@@ -76,7 +78,7 @@ def resolve_academic_class(payload: dict) -> AcademicClass:
 
     prog = None
     if prog_id:
-        prog = db.session.get(Program, int(prog_id))
+        prog = db.session.get(Program, prog_id)
     elif prog_code:
         prog_q = Program.query.filter(
             or_(
@@ -90,12 +92,25 @@ def resolve_academic_class(payload: dict) -> AcademicClass:
 
     term = None
     if term_id:
-        term = db.session.get(AcademicTerm, int(term_id))
-    elif semester is not None:
-        term_q = AcademicTerm.query.filter(AcademicTerm.semester_number == int(semester))
-        if academic_year:
-            term_q = term_q.filter(AcademicTerm.academic_year == academic_year)
-        term = term_q.filter(AcademicTerm.is_active.is_(True)).first()
+        term = db.session.get(AcademicTerm, term_id)
+    elif semester is not None and str(semester).strip() != "":
+        sem_raw = str(semester).strip()
+        if sem_raw.isdigit():
+            sem_num = int(sem_raw)
+            term = AcademicTerm.query.filter(
+                AcademicTerm.id == sem_num,
+                AcademicTerm.is_active.is_(True),
+            ).first()
+            if not term:
+                term_q = AcademicTerm.query.filter(AcademicTerm.semester_number == sem_num)
+                if academic_year:
+                    term_q = term_q.filter(AcademicTerm.academic_year == academic_year)
+                term = term_q.filter(AcademicTerm.is_active.is_(True)).first()
+        else:
+            term_q = AcademicTerm.query.filter(func.lower(AcademicTerm.name) == sem_raw.lower())
+            if academic_year:
+                term_q = term_q.filter(AcademicTerm.academic_year == academic_year)
+            term = term_q.filter(AcademicTerm.is_active.is_(True)).first()
 
     if not term or not prog:
         raise ApiError(
@@ -115,11 +130,26 @@ def resolve_academic_class(payload: dict) -> AcademicClass:
 
     cls = cls_q.first()
     if not cls:
-        raise ApiError(
-            "No active class matches the provided academic classification.",
-            status_code=404,
-            code="CLASS_NOT_FOUND",
+        target_dept_id = dept.id if dept else prog.department_id
+        if target_dept_id is None:
+            raise ApiError(
+                "No active class matches the provided academic classification.",
+                status_code=404,
+                code="CLASS_NOT_FOUND",
+            )
+        base_code = (prog.code or prog.name[:6]).upper().replace(" ", "")
+        sem_tag = str(term.semester_number or term.id)
+        cls_name = f"{base_code}-{sem_tag}-{section.upper()}"
+        cls = AcademicClass(
+            department_id=target_dept_id,
+            program_id=prog.id,
+            term_id=term.id,
+            name=cls_name,
+            section=section.upper() if len(section) <= 2 else section,
+            is_active=True,
         )
+        db.session.add(cls)
+        db.session.flush()
     return cls
 
 
@@ -161,11 +191,13 @@ def serialize_student(student: Student, enrollment: StudentEnrollment | None = N
         "qrStatus": qr_status,
         "classId": cls.id if cls else None,
         "className": cls.name if cls else None,
-        "section": cls.section if cls else None,
+        "section": (f"Section {cls.section}" if cls and len(cls.section) <= 2 and not cls.section.lower().startswith("section") else (cls.section if cls else None)),
         "department": dept.name if dept else None,
         "program": prog.name if prog else None,
         "semester": term.name if term else None,
+        "termId": term.id if term else None,
         "academicYear": term.academic_year if term else None,
+        "academicSession": term.academic_year if term else None,
         "admissionDate": student.admission_date.isoformat() if student.admission_date else None,
     }
 
@@ -329,6 +361,65 @@ def list_students(filters: Mapping[str, Any]) -> dict:
         .all()
     )
 
+    all_classes = AcademicClass.query.order_by(AcademicClass.name.asc()).all()
+    dept_map = {d.id: d for d in Department.query.all()}
+    prog_map = {p.id: p for p in Program.query.all()}
+    term_map = {t.id: t for t in AcademicTerm.query.all()}
+
+    serialized_classes = []
+    section_names: list[str] = []
+    for cls_row in all_classes:
+        dept = dept_map.get(cls_row.department_id)
+        prog = prog_map.get(cls_row.program_id)
+        term = term_map.get(cls_row.term_id)
+        sec_label = (
+            f"Section {cls_row.section}"
+            if cls_row.section and len(cls_row.section) <= 2 and not cls_row.section.lower().startswith("section")
+            else cls_row.section
+        )
+        if sec_label and sec_label not in section_names:
+            section_names.append(sec_label)
+        serialized_classes.append(
+            {
+                "id": cls_row.id,
+                "batch": cls_row.name,
+                "name": cls_row.name,
+                "className": f"{prog.name if prog else cls_row.name} • {term.name if term else ''} • {sec_label or ''}".strip(" •"),
+                "department": dept.name if dept else None,
+                "departmentId": cls_row.department_id,
+                "programme": prog.name if prog else None,
+                "program": prog.name if prog else None,
+                "programId": cls_row.program_id,
+                "semester": term.id if term else cls_row.term_id,
+                "semesterLabel": term.name if term else None,
+                "termId": cls_row.term_id,
+                "section": sec_label,
+                "academicSession": term.academic_year if term else None,
+                "status": "Active" if cls_row.is_active else "Inactive",
+            }
+        )
+
+    for fallback_sec in ("Section A", "Section B", "Section C"):
+        if fallback_sec not in section_names:
+            section_names.append(fallback_sec)
+
+    active_depts = [d.name for d in Department.query.filter_by(is_active=True).order_by(Department.name.asc()).all()]
+    active_progs = [p.name for p in Program.query.filter_by(is_active=True).order_by(Program.name.asc()).all()]
+    active_terms = [
+        {
+            "id": t.id,
+            "name": t.name,
+            "academicYear": t.academic_year,
+            "semesterNumber": t.semester_number,
+            "status": "Active" if t.is_active else "Inactive",
+        }
+        for t in AcademicTerm.query.order_by(AcademicTerm.semester_number.asc(), AcademicTerm.id.asc()).all()
+    ]
+    academic_sessions = sorted(
+        {t["academicYear"] for t in active_terms if t.get("academicYear")} | {"2026-27", "2025-26"},
+        reverse=True,
+    )
+
     return {
         "items": [serialize_student(stu, enr) for stu, enr in rows],
         "total": total,
@@ -338,6 +429,12 @@ def list_students(filters: Mapping[str, Any]) -> dict:
             {"classId": cid, "className": cname, "section": sec, "count": cnt}
             for cid, cname, sec, cnt in counts_rows
         ],
+        "classes": serialized_classes,
+        "semesters": active_terms,
+        "departments": active_depts,
+        "programmes": active_progs,
+        "sections": section_names,
+        "academicSessions": academic_sessions,
     }
 
 
@@ -373,6 +470,31 @@ def update_student(student_id: int, payload: dict, actor_user_id: int) -> dict:
         if dup:
             raise ApiError("Roll number already in use.", status_code=409, code="DUPLICATE_STUDENT_ID")
         student.roll_number = new_roll
+
+    if "admissionDate" in payload and payload["admissionDate"]:
+        student.admission_date = _parse_date(payload.get("admissionDate")) or student.admission_date
+
+    if "isActive" in payload:
+        user.is_active = bool(payload["isActive"])
+    elif "status" in payload and payload["status"]:
+        user.is_active = str(payload["status"]).strip().lower() == "active"
+
+    if any(k in payload for k in ("classId", "targetClassId", "program", "programId", "semester", "termId")):
+        target_cls = resolve_academic_class(payload)
+        current_enr = StudentEnrollment.query.filter_by(student_id=student.id, status="active").first()
+        if not current_enr or current_enr.class_id != target_cls.id:
+            if current_enr:
+                current_enr.status = "completed"
+                current_enr.ended_on = date.today()
+            db.session.add(
+                StudentEnrollment(
+                    student_id=student.id,
+                    class_id=target_cls.id,
+                    term_id=target_cls.term_id,
+                    enrolled_on=date.today(),
+                    status="active",
+                )
+            )
 
     record_audit_log(
         actor_user_id=actor_user_id,

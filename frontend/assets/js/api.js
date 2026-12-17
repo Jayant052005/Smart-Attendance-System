@@ -18,6 +18,65 @@ export const API_CONFIG = {
   }
 };
 
+const CSRF_STORAGE_KEY = "sc_csrf_token";
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+function readCookie(name) {
+  if (typeof document === "undefined" || !document.cookie) return "";
+  const prefix = `${name}=`;
+  const parts = document.cookie.split(";");
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return "";
+}
+
+function getCachedCsrfToken() {
+  const cookieToken = readCookie(CSRF_STORAGE_KEY);
+  if (cookieToken) return cookieToken;
+  try {
+    return window.sessionStorage?.getItem(CSRF_STORAGE_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function setStoredCsrfToken(token) {
+  if (!token) return;
+  try {
+    window.sessionStorage?.setItem(CSRF_STORAGE_KEY, token);
+  } catch {
+    // Ignore storage access errors in restricted contexts.
+  }
+}
+
+export function clearStoredCsrfToken() {
+  try {
+    window.sessionStorage?.removeItem(CSRF_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors.
+  }
+}
+
+async function ensureCsrfToken(signal) {
+  const existing = getCachedCsrfToken();
+  if (existing) return existing;
+
+  const csrfResp = await fetch(`${API_CONFIG.baseUrl}/auth/csrf`, {
+    method: "GET",
+    credentials: "include",
+    signal
+  });
+  if (!csrfResp.ok) return "";
+  const csrfPayload = await csrfResp.json().catch(() => null);
+  const token = csrfPayload?.csrfToken || readCookie(CSRF_STORAGE_KEY) || "";
+  if (token) setStoredCsrfToken(token);
+  return token;
+}
+
 export class ApiError extends Error {
   constructor(message, status, details = null) {
     super(message);
@@ -76,14 +135,21 @@ export async function apiRequest(endpoint, options = {}) {
   const timer = setTimeout(() => controller.abort(), API_CONFIG.timeoutMs);
   const { redirectOn401 = true, ...fetchOptions } = options;
 
+  const method = String(fetchOptions.method || "GET").toUpperCase();
   const headers = {
     ...(fetchOptions.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
     ...(fetchOptions.headers || {})
   };
 
   try {
+    if (UNSAFE_METHODS.has(method) && endpoint !== "/auth/login" && !headers["X-CSRF-Token"]) {
+      const csrfToken = await ensureCsrfToken(controller.signal);
+      if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
+    }
+
     const response = await fetch(`${API_CONFIG.baseUrl}${endpoint}`, {
       ...fetchOptions,
+      method,
       headers,
       credentials: "include",
       signal: controller.signal
@@ -93,6 +159,13 @@ export async function apiRequest(endpoint, options = {}) {
     const payload = contentType.includes("application/json")
       ? await response.json().catch(() => null)
       : await response.text().catch(() => null);
+
+    if (response.ok && payload && typeof payload === "object" && payload.csrfToken) {
+      setStoredCsrfToken(payload.csrfToken);
+    }
+    if (response.status === 401 || (response.ok && endpoint === "/auth/logout")) {
+      clearStoredCsrfToken();
+    }
 
     if (!response.ok) {
       const defaultMsg =

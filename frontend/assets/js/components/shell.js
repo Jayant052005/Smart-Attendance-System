@@ -41,7 +41,7 @@ const ROLE_CONFIG = {
       { id: "students", label: "Students", href: "students.html", icon: "bi-mortarboard" },
       { id: "teachers", label: "Teachers", href: "teachers.html", icon: "bi-person-badge" },
       { id: "classes", label: "Classes", href: "classes.html", icon: "bi-diagram-3" },
-      { id: "subjects", label: "Subjects", href: "subjects.html", icon: "bi-book" },
+      { id: "subjects", label: "Academic Catalog", href: "subjects.html", icon: "bi-book" },
       { id: "timetable", label: "Timetable", href: "timetable.html", icon: "bi-calendar3" },
       { id: "holidays", label: "Holidays", href: "holidays.html", icon: "bi-calendar-x" },
       { id: "reports", label: "Reports", href: "reports.html", icon: "bi-bar-chart-line" },

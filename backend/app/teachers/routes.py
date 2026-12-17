@@ -67,6 +67,7 @@ def update_teacher_route(teacher_id: int):
     return jsonify({"item": item}), 200
 
 
+@admin_teachers_bp.patch("/teachers/<int:teacher_id>")
 @admin_teachers_bp.patch("/teachers/<int:teacher_id>/status")
 @require_admin
 def status_teacher_route(teacher_id: int):

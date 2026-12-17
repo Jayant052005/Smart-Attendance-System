@@ -787,8 +787,20 @@ def mark_session_not_conducted(
 
 
 def get_teacher_sessions_payload(filters: Mapping[str, Any]) -> dict[str, Any]:
+    from app.attendance.services import get_session_roster
+
     teacher = get_authenticated_teacher()
     items = list_sessions(filters, actor_teacher=teacher)
+    rosters: dict[str, list[dict[str, Any]]] = {}
+    corrections: list[dict[str, Any]] = []
+    for sess in items:
+        sid = sess["id"]
+        try:
+            roster_data = get_session_roster(sid, actor_teacher=teacher)
+            rosters[str(sid)] = roster_data["items"]
+            corrections.extend(roster_data["corrections"])
+        except ApiError:
+            rosters[str(sid)] = []
     return {
         "profile": {
             "id": teacher.id,
@@ -798,4 +810,6 @@ def get_teacher_sessions_payload(filters: Mapping[str, Any]) -> dict[str, Any]:
         },
         "items": items,
         "assignedSessions": items,
+        "rosters": rosters,
+        "corrections": corrections,
     }

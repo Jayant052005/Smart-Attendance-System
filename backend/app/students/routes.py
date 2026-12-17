@@ -80,6 +80,7 @@ def update_student_route(student_id: int):
     return jsonify({"item": item}), 200
 
 
+@admin_students_bp.patch("/<int:student_id>")
 @admin_students_bp.patch("/<int:student_id>/status")
 @require_admin
 def update_student_status_route(student_id: int):

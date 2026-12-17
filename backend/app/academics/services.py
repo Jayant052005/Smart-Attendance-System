@@ -123,6 +123,7 @@ def serialize_subject(subj: Subject) -> dict:
         "programId": subj.program_id,
         "programName": prog.name if prog else None,
         "termId": subj.term_id,
+        "semester": subj.term_id,
         "semesterLabel": term.name if term else None,
         "credits": subj.credits,
         "status": "Active" if subj.is_active else "Inactive",
@@ -553,7 +554,7 @@ def list_subjects() -> list[dict]:
 def save_subject(subject_id: int | None, payload: dict, actor_user_id: int) -> dict:
     code = str(payload.get("code") or "").strip().upper()
     name = str(payload.get("name") or "").strip()
-    term_id = _parse_int(payload.get("termId") or payload.get("semesterId"), "termId")
+    term_id = _parse_int(payload.get("termId") or payload.get("semesterId") or payload.get("semester"), "termId")
     prog_id = _parse_int(payload.get("programId"), "programId")
     credits = _parse_int(payload.get("credits"), "credits")
 

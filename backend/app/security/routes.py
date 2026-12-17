@@ -4,9 +4,12 @@ from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, current_app, jsonify, request
+from flask_login import current_user
 
 from app.errors import ApiError
+from app.extensions import db
 from app.models.security import AuditLog
+from app.security.audit import record_audit_log
 from app.security.authz import require_admin
 
 admin_security_bp = Blueprint("admin_security", __name__, url_prefix="/admin")
@@ -104,3 +107,46 @@ def security_status_route():
         ),
         200,
     )
+
+
+def _default_admin_settings() -> dict:
+    return dict(
+        current_app.config.get(
+            "ADMIN_SETTINGS",
+            {
+                "institutionName": "Smart College",
+                "timezone": str(current_app.config.get("TIMEZONE") or "Asia/Kolkata"),
+                "qrRotationDays": 90,
+                "sessionGraceMinutes": 10,
+                "allowManualFallback": True,
+                "autoMarkAbsent": False,
+            },
+        )
+    )
+
+
+@admin_security_bp.get("/settings")
+@require_admin
+def get_admin_settings_route():
+    return jsonify({"settings": _default_admin_settings()}), 200
+
+
+@admin_security_bp.put("/settings")
+@require_admin
+def save_admin_settings_route():
+    payload = request.get_json(silent=True) or {}
+    old_settings = _default_admin_settings()
+    updated = {
+        **old_settings,
+        **{k: v for k, v in payload.items() if v is not None},
+    }
+    current_app.config["ADMIN_SETTINGS"] = updated
+    record_audit_log(
+        actor_user_id=current_user.id,
+        action="admin.settings_updated",
+        entity_type="settings",
+        old_values=old_settings,
+        new_values=updated,
+    )
+    db.session.commit()
+    return jsonify({"settings": updated}), 200

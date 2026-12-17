@@ -504,9 +504,46 @@ export async function deleteAdminAssignment(id) {
 export async function getAdminSubjectsAndSemesters() {
   if (APP_CONFIG.useMockData) {
     const { MOCK_ADMIN_DATA } = await getMockModule();
-    return { subjects: MOCK_ADMIN_DATA.subjects, semesters: MOCK_ADMIN_DATA.semesters };
+    return {
+      departments: (MOCK_ADMIN_DATA.departments || []).map((name, i) => ({ id: i + 1, name, code: name.slice(0, 4).toUpperCase(), status: "Active" })),
+      programs: (MOCK_ADMIN_DATA.programmes || []).map((name, i) => ({ id: i + 1, name, code: name.slice(0, 6).toUpperCase(), status: "Active" })),
+      subjects: MOCK_ADMIN_DATA.subjects,
+      semesters: MOCK_ADMIN_DATA.semesters
+    };
   }
   return apiRequest("/admin/academic-catalog", { method: "GET" });
+}
+
+export async function saveAdminDepartment(id, payload) {
+  if (APP_CONFIG.useMockData) return { item: { id: id || Date.now(), status: "Active", ...payload }, devPreview: true };
+  return apiRequest(id ? `/admin/departments/${encodeURIComponent(id)}` : "/admin/departments", {
+    method: id ? "PUT" : "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function setAdminDepartmentStatus(id, status) {
+  if (APP_CONFIG.useMockData) return { item: { id, status }, devPreview: true };
+  return apiRequest(`/admin/departments/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status })
+  });
+}
+
+export async function saveAdminProgram(id, payload) {
+  if (APP_CONFIG.useMockData) return { item: { id: id || Date.now(), status: "Active", ...payload }, devPreview: true };
+  return apiRequest(id ? `/admin/programs/${encodeURIComponent(id)}` : "/admin/programs", {
+    method: id ? "PUT" : "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export async function setAdminProgramStatus(id, status) {
+  if (APP_CONFIG.useMockData) return { item: { id, status }, devPreview: true };
+  return apiRequest(`/admin/programs/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status })
+  });
 }
 
 export async function saveAdminSubject(id, payload) {

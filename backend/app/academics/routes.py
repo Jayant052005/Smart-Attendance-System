@@ -57,6 +57,7 @@ def update_department_route(dept_id: int):
     return jsonify({"item": item}), 200
 
 
+@admin_academics_bp.patch("/departments/<int:dept_id>")
 @admin_academics_bp.patch("/departments/<int:dept_id>/status")
 @require_admin
 def status_department_route(dept_id: int):
@@ -85,6 +86,7 @@ def update_program_route(prog_id: int):
     return jsonify({"item": item}), 200
 
 
+@admin_academics_bp.patch("/programs/<int:prog_id>")
 @admin_academics_bp.patch("/programs/<int:prog_id>/status")
 @require_admin
 def status_program_route(prog_id: int):
@@ -116,6 +118,8 @@ def update_term_route(term_id: int):
     return jsonify({"item": item}), 200
 
 
+@admin_academics_bp.patch("/terms/<int:term_id>")
+@admin_academics_bp.patch("/semesters/<int:term_id>")
 @admin_academics_bp.patch("/terms/<int:term_id>/status")
 @admin_academics_bp.patch("/semesters/<int:term_id>/status")
 @require_admin
@@ -147,6 +151,7 @@ def update_class_route(class_id: int):
     return jsonify({"item": item}), 200
 
 
+@admin_academics_bp.patch("/classes/<int:class_id>")
 @admin_academics_bp.patch("/classes/<int:class_id>/status")
 @require_admin
 def status_class_route(class_id: int):
@@ -186,11 +191,29 @@ def update_subject_route(subject_id: int):
     return jsonify({"item": item}), 200
 
 
+@admin_academics_bp.patch("/subjects/<int:subject_id>")
 @admin_academics_bp.patch("/subjects/<int:subject_id>/status")
 @require_admin
 def status_subject_route(subject_id: int):
     is_active = _extract_is_active(request.get_json(silent=True) or {})
     return jsonify({"item": set_subject_status(subject_id, is_active, current_user.id)}), 200
+
+
+@admin_academics_bp.get("/classes-overview")
+@require_admin
+def get_classes_overview_route():
+    from app.teachers.services import list_assignments, list_teachers
+
+    teachers_res = list_teachers({"perPage": 200})
+    return jsonify(
+        {
+            "classes": list_classes(),
+            "semesters": list_terms(),
+            "teachers": teachers_res["items"],
+            "subjects": list_subjects(),
+            "assignments": list_assignments({}),
+        }
+    ), 200
 
 
 @admin_academics_bp.get("/academic-catalog")

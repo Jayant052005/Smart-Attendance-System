@@ -161,3 +161,18 @@ export function setFormPending(submitBtn, isPending, pendingLabel = "Saving...")
     }
   }
 }
+
+/**
+ * Focuses and scrolls to the first `.is-invalid` field in a form, returning its error message.
+ * @param {HTMLFormElement} form
+ * @returns {string}
+ */
+export function focusFirstInvalidField(form) {
+  if (!form) return "";
+  const firstInvalid = form.querySelector(".is-invalid");
+  if (!firstInvalid) return "";
+  firstInvalid.scrollIntoView({ behavior: "smooth", block: "center" });
+  firstInvalid.focus({ preventScroll: true });
+  return firstInvalid.parentElement?.querySelector(".invalid-feedback")?.textContent?.trim()
+    || "Please complete all required fields.";
+}
