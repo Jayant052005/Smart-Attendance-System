@@ -69,8 +69,14 @@ def serialize_program(prog: Program) -> dict:
 
 
 def serialize_term(term: AcademicTerm) -> dict:
+    prog = db.session.get(Program, term.program_id) if term.program_id else None
+    dept = db.session.get(Department, term.department_id) if term.department_id else None
     return {
         "id": term.id,
+        "programId": term.program_id,
+        "programName": prog.name if prog else None,
+        "departmentId": term.department_id,
+        "departmentName": dept.name if dept else None,
         "code": f"SEM-{term.semester_number}" if term.semester_number else f"TERM-{term.id}",
         "name": term.name,
         "academicYear": term.academic_year,
@@ -121,12 +127,17 @@ def serialize_class(cls: AcademicClass, student_count: int | None = None) -> dic
 def serialize_subject(subj: Subject) -> dict:
     prog = db.session.get(Program, subj.program_id) if subj.program_id else None
     term = db.session.get(AcademicTerm, subj.term_id)
+    dept = db.session.get(Department, term.department_id) if term and term.department_id else None
+    if not prog and term and term.program_id:
+        prog = db.session.get(Program, term.program_id)
     return {
         "id": subj.id,
         "code": subj.code,
         "name": subj.name,
-        "programId": subj.program_id,
+        "programId": subj.program_id or (term.program_id if term else None),
         "programName": prog.name if prog else None,
+        "departmentId": term.department_id if term else None,
+        "departmentName": dept.name if dept else None,
         "termId": subj.term_id,
         "semester": subj.term_id,
         "semesterLabel": term.name if term else None,
@@ -333,13 +344,15 @@ def _default_term_dates(academic_year: str) -> tuple[date, date]:
 
 
 def save_term(term_id: int | None, payload: dict, actor_user_id: int) -> dict:
-    name = str(payload.get("name") or "").strip()
+    program_id = _parse_int(payload.get("programId"), "programId")
+    department_id = _parse_int(payload.get("departmentId"), "departmentId")
     academic_year = str(payload.get("academicYear") or "").strip()
     sem_num = _parse_int(payload.get("semesterNumber"), "semesterNumber")
     if sem_num is None and payload.get("code"):
         m = re.search(r"(\d+)", str(payload["code"]))
         if m:
             sem_num = int(m.group(1))
+    name = str(payload.get("name") or (f"Semester {sem_num}" if sem_num else "")).strip()
 
     field_errors = {}
     if not name:
@@ -348,6 +361,11 @@ def save_term(term_id: int | None, payload: dict, actor_user_id: int) -> dict:
         field_errors["academicYear"] = "Academic year is required."
     if field_errors:
         raise ApiError("Validation failed.", status_code=422, code="VALIDATION_ERROR", field_errors=field_errors)
+
+    if program_id is not None and not db.session.get(Program, program_id):
+        raise ApiError("Course / program not found.", status_code=404, code="NOT_FOUND")
+    if department_id is not None and not db.session.get(Department, department_id):
+        raise ApiError("Department not found.", status_code=404, code="NOT_FOUND")
 
     starts_on = _parse_date(payload.get("startsOn"), "startsOn")
     ends_on = _parse_date(payload.get("endsOn"), "endsOn")
@@ -367,6 +385,8 @@ def save_term(term_id: int | None, payload: dict, actor_user_id: int) -> dict:
     dup_q = AcademicTerm.query.filter(
         func.lower(AcademicTerm.name) == name.lower(),
         func.lower(AcademicTerm.academic_year) == academic_year.lower(),
+        AcademicTerm.program_id == program_id if program_id is not None else AcademicTerm.program_id.is_(None),
+        AcademicTerm.department_id == department_id if department_id is not None else AcademicTerm.department_id.is_(None),
     )
     if term_id is not None:
         dup_q = dup_q.filter(AcademicTerm.id != term_id)
@@ -383,6 +403,8 @@ def save_term(term_id: int | None, payload: dict, actor_user_id: int) -> dict:
         if not term:
             raise ApiError("Academic term not found.", status_code=404, code="NOT_FOUND")
         old_snap = serialize_term(term)
+        term.program_id = program_id
+        term.department_id = department_id
         term.name = name
         term.academic_year = academic_year
         term.semester_number = sem_num
@@ -393,6 +415,8 @@ def save_term(term_id: int | None, payload: dict, actor_user_id: int) -> dict:
     else:
         old_snap = None
         term = AcademicTerm(
+            program_id=program_id,
+            department_id=department_id,
             name=name,
             academic_year=academic_year,
             semester_number=sem_num,
@@ -414,6 +438,62 @@ def save_term(term_id: int | None, payload: dict, actor_user_id: int) -> dict:
     )
     db.session.commit()
     return serialize_term(term)
+
+
+def generate_terms(payload: dict, actor_user_id: int) -> list[dict]:
+    count = _parse_int(payload.get("semesterCount"), "semesterCount")
+    if count is None or count < 1 or count > 12:
+        raise ApiError("Number of semesters must be between 1 and 12.", status_code=422, code="VALIDATION_ERROR")
+
+    program_id = _parse_int(payload.get("programId"), "programId")
+    department_id = _parse_int(payload.get("departmentId"), "departmentId")
+    academic_year = str(payload.get("academicYear") or "").strip()
+    if not academic_year:
+        raise ApiError("Academic year is required.", status_code=422, code="VALIDATION_ERROR", field_errors={"academicYear": "Academic year is required."})
+
+    if program_id is not None and not db.session.get(Program, program_id):
+        raise ApiError("Course / program not found.", status_code=404, code="NOT_FOUND")
+    if department_id is not None and not db.session.get(Department, department_id):
+        raise ApiError("Department not found.", status_code=404, code="NOT_FOUND")
+
+    starts_on, ends_on = _default_term_dates(academic_year)
+    is_active = str(payload.get("status", "Active")).strip().lower() == "active"
+    created = []
+    for num in range(1, count + 1):
+        name = f"Semester {num}"
+        exists = AcademicTerm.query.filter(
+            func.lower(AcademicTerm.name) == name.lower(),
+            func.lower(AcademicTerm.academic_year) == academic_year.lower(),
+            AcademicTerm.program_id == program_id if program_id is not None else AcademicTerm.program_id.is_(None),
+            AcademicTerm.department_id == department_id if department_id is not None else AcademicTerm.department_id.is_(None),
+        ).first()
+        if exists:
+            continue
+        term = AcademicTerm(
+            program_id=program_id,
+            department_id=department_id,
+            name=name,
+            academic_year=academic_year,
+            semester_number=num,
+            starts_on=starts_on,
+            ends_on=ends_on,
+            is_active=is_active,
+        )
+        db.session.add(term)
+        db.session.flush()
+        created.append(serialize_term(term))
+
+    if not created:
+        raise ApiError("All requested semesters already exist for this course, department, and year.", status_code=409, code="DUPLICATE_TERM")
+
+    record_audit_log(
+        actor_user_id=actor_user_id,
+        action="term.bulk_created",
+        entity_type="academic_term",
+        new_values={"programId": program_id, "departmentId": department_id, "count": len(created), "academicYear": academic_year},
+    )
+    db.session.commit()
+    return created
 
 
 def set_term_status(term_id: int, is_active: bool, actor_user_id: int) -> dict:
