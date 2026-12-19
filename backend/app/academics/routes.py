@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify, request
 from flask_login import current_user
 
 from app.academics.services import (
+    generate_terms,
     get_class_students_for_admin,
     list_classes,
     list_departments,
@@ -106,7 +107,11 @@ def list_terms_route():
 @admin_academics_bp.post("/semesters")
 @require_admin
 def create_term_route():
-    item = save_term(None, request.get_json(silent=True) or {}, current_user.id)
+    payload = request.get_json(silent=True) or {}
+    if payload.get("semesterCount") is not None:
+        items = generate_terms(payload, current_user.id)
+        return jsonify({"items": items, "item": items[0]}), 201
+    item = save_term(None, payload, current_user.id)
     return jsonify({"item": item}), 201
 
 

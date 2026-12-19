@@ -12,6 +12,9 @@ class Department(BaseModel):
     __tablename__ = "departments"
 
     id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
+    program_id = db.Column(
+        db.BigInteger, db.ForeignKey("programs.id", ondelete="RESTRICT"), nullable=True
+    )
     name = db.Column(db.String(120), nullable=False, unique=True)
     code = db.Column(db.String(30), unique=True)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
@@ -33,6 +36,12 @@ class AcademicTerm(BaseModel):
     __tablename__ = "academic_terms"
 
     id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
+    program_id = db.Column(
+        db.BigInteger, db.ForeignKey("programs.id", ondelete="RESTRICT"), nullable=True
+    )
+    department_id = db.Column(
+        db.BigInteger, db.ForeignKey("departments.id", ondelete="RESTRICT"), nullable=True
+    )
     name = db.Column(db.String(100), nullable=False)
     academic_year = db.Column(db.String(20), nullable=False)
     semester_number = db.Column(db.SmallInteger)
@@ -42,7 +51,13 @@ class AcademicTerm(BaseModel):
 
     __table_args__ = (
         db.CheckConstraint("ends_on >= starts_on", name="ck_academic_terms_dates"),
-        db.UniqueConstraint("name", "academic_year", name="uq_academic_terms_name_year"),
+        db.UniqueConstraint(
+            "program_id",
+            "department_id",
+            "name",
+            "academic_year",
+            name="uq_academic_terms_scope_name_year",
+        ),
     )
 
 
