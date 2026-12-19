@@ -328,6 +328,7 @@ async function initStudents() {
   let classes = [];
   let semesters = [];
   let departments = [];
+  let departmentCatalog = [];
   let programmes = [];
   let sections = [];
   let academicSessions = [];
@@ -356,6 +357,24 @@ async function initStudents() {
     classificationPreview.textContent = result.createdClass
       ? `Auto-classified Class (New Batch ${result.classId}): ${result.className}`
       : `Auto-classified Class (${result.classId}): ${result.className}`;
+  };
+
+  const syncStudentDepartmentOptions = (selectEl, selectedProgramName, placeholder) => {
+    if (!selectEl) return;
+    const prevVal = selectEl.value;
+    let filteredDepts = departments;
+    if (selectedProgramName && departmentCatalog.length) {
+      const matching = departmentCatalog
+        .filter((d) => !d.programName || d.programName === selectedProgramName)
+        .map((d) => d.name);
+      if (matching.length > 0 || departmentCatalog.some((d) => d.programName)) {
+        filteredDepts = matching;
+      }
+    }
+    populateSelect(selectEl, filteredDepts, placeholder, (d) => d, (d) => d);
+    if (prevVal && filteredDepts.includes(prevVal)) {
+      selectEl.value = prevVal;
+    }
   };
 
   const syncClassFilterOptions = () => {
@@ -593,6 +612,7 @@ async function initStudents() {
       students = (data.items || []).map((s) => ({ ...s }));
       classes = (data.classes || []).map((c) => ({ ...c }));
       semesters = data.semesters || [];
+      departmentCatalog = data.departmentCatalog || [];
       departments = data.departments?.length
         ? data.departments
         : [...new Set(classes.map((c) => c.department).filter(Boolean))];
@@ -602,14 +622,14 @@ async function initStudents() {
       sections = data.sections?.length ? data.sections : ["Section A", "Section B", "Section C"];
       academicSessions = data.academicSessions?.length ? data.academicSessions : ["2026-27", "2025-26"];
 
-      populateSelect(departmentInput, departments, "Select department...", (d) => d, (d) => d);
       populateSelect(programInput, programmes, "Select course / program...", (p) => p, (p) => p);
+      syncStudentDepartmentOptions(departmentInput, programInput?.value || "", "Select department...");
       populateSelect(semesterInput, semesters.filter((s) => s.status !== "Inactive"), "Select semester...", (s) => s.id, (s) => s.name);
       populateSelect(sectionInput, sections, "Select section...", (s) => s, (s) => s);
       populateSelect(sessionInput, academicSessions, "Select session...", (y) => y, (y) => y);
 
-      populateSelect(filterDepartment, departments, "All Departments", (d) => d, (d) => d);
       populateSelect(filterProgram, programmes, "All Programs", (p) => p, (p) => p);
+      syncStudentDepartmentOptions(filterDepartment, filterProgram?.value || "", "All Departments");
       populateSelect(filterSemester, semesters, "All Semesters", (s) => s.id, (s) => s.name);
       syncClassFilterOptions();
       populateSelect(filterSection, sections, "All Sections", (s) => s, (s) => s);
@@ -624,11 +644,22 @@ async function initStudents() {
     }
   };
 
-  [departmentInput, programInput, semesterInput, sectionInput, sessionInput].forEach((el) => {
+  programInput?.addEventListener("change", () => {
+    syncStudentDepartmentOptions(departmentInput, programInput.value, "Select department...");
+    updateClassificationPreview();
+  });
+
+  [departmentInput, semesterInput, sectionInput, sessionInput].forEach((el) => {
     el?.addEventListener("change", updateClassificationPreview);
   });
 
-  [filterDepartment, filterProgram, filterSemester, filterClass, filterSection].forEach((el) => {
+  filterProgram?.addEventListener("change", () => {
+    syncStudentDepartmentOptions(filterDepartment, filterProgram.value, "All Departments");
+    renderClassWiseSummary();
+    renderTable();
+  });
+
+  [filterDepartment, filterSemester, filterClass, filterSection].forEach((el) => {
     el?.addEventListener("change", () => {
       renderClassWiseSummary();
       renderTable();
@@ -639,6 +670,7 @@ async function initStudents() {
     [filterDepartment, filterProgram, filterSemester, filterClass, filterSection].forEach((el) => {
       if (el) el.value = "";
     });
+    syncStudentDepartmentOptions(filterDepartment, "", "All Departments");
     table?.clearSearch();
     renderClassWiseSummary();
     renderTable();
@@ -1378,9 +1410,11 @@ async function initSubjectsAndSemesters() {
   if (!subjectForm || !subjectsHost) return;
 
   const deptEditId = document.getElementById("departmentEditId");
+  const deptProgramInput = document.getElementById("departmentProgramInput");
   const deptNameInput = document.getElementById("departmentNameInput");
   const deptCodeInput = document.getElementById("departmentCodeInput");
   const deptStatusInput = document.getElementById("departmentStatusInput");
+  const deptCourseHint = document.getElementById("departmentCourseHint");
   const deptHeading = document.getElementById("departmentFormHeading");
   const cancelDeptBtn = document.getElementById("cancelDepartmentEditBtn");
   const saveDeptBtn = document.getElementById("saveDepartmentBtn");
@@ -1422,11 +1456,34 @@ async function initSubjectsAndSemesters() {
   let subjectsTable = null;
   let semestersTable = null;
 
+  const syncDepartmentLockState = () => {
+    const hasCourse = Boolean(deptProgramInput?.value);
+    const isEditing = Boolean(deptEditId?.value);
+    const enabled = hasCourse || isEditing;
+    if (deptNameInput) deptNameInput.disabled = !enabled;
+    if (deptCodeInput) deptCodeInput.disabled = !enabled;
+    if (deptStatusInput) deptStatusInput.disabled = !enabled;
+    if (saveDeptBtn) saveDeptBtn.disabled = !hasCourse;
+    if (deptCourseHint) {
+      deptCourseHint.classList.toggle("d-none", hasCourse);
+    }
+  };
+
   const syncCatalogDropdowns = () => {
     const prevDept = programDeptInput?.value || "";
+    const prevDeptProg = deptProgramInput?.value || "";
     const prevProg = subjectProgramInput?.value || "";
     const prevSem = subjectSemesterInput?.value || "";
 
+    const activePrograms = programs.filter((p) => String(p.status).toLowerCase() === "active");
+
+    populateSelect(
+      deptProgramInput,
+      activePrograms,
+      activePrograms.length ? "Select course / program..." : "Add a course first in Courses / Programs",
+      (p) => p.id,
+      (p) => `${p.name} (${p.code})`
+    );
     populateSelect(
       programDeptInput,
       departments.filter((d) => String(d.status).toLowerCase() === "active"),
@@ -1436,7 +1493,7 @@ async function initSubjectsAndSemesters() {
     );
     populateSelect(
       subjectProgramInput,
-      programs.filter((p) => String(p.status).toLowerCase() === "active"),
+      activePrograms,
       "All / Optional course...",
       (p) => p.id,
       (p) => `${p.name} (${p.code})`
@@ -1451,8 +1508,10 @@ async function initSubjectsAndSemesters() {
     );
 
     if (programDeptInput && prevDept) programDeptInput.value = prevDept;
+    if (deptProgramInput && prevDeptProg) deptProgramInput.value = prevDeptProg;
     if (subjectProgramInput && prevProg) subjectProgramInput.value = prevProg;
     if (subjectSemesterInput && prevSem) subjectSemesterInput.value = prevSem;
+    syncDepartmentLockState();
   };
 
   const resetDepartmentForm = () => {
@@ -1461,6 +1520,7 @@ async function initSubjectsAndSemesters() {
     if (deptHeading) deptHeading.textContent = "Add Department";
     cancelDeptBtn?.classList.add("d-none");
     clearFieldErrors(deptForm);
+    syncDepartmentLockState();
   };
 
   const resetProgramForm = () => {
@@ -1489,9 +1549,14 @@ async function initSubjectsAndSemesters() {
 
   const renderDepartments = () => {
     if (!deptsHost) return;
+    const selectedProgramId = deptProgramInput?.value || "";
+    const filteredDepts = selectedProgramId
+      ? departments.filter((d) => String(d.programId || "") === String(selectedProgramId))
+      : departments;
     const columns = [
       { key: "code", label: "Code", render: (row) => row.code || "—" },
       { key: "name", label: "Department Name" },
+      { key: "programName", label: "Course / Program", render: (row) => row.programName || "—" },
       { key: "status", label: "Status", render: (row) => createRecordStatusBadge(row.status) },
       {
         key: "actions",
@@ -1502,12 +1567,14 @@ async function initSubjectsAndSemesters() {
             variant: "outline-primary",
             onClick: () => {
               deptEditId.value = String(row.id);
+              if (deptProgramInput) deptProgramInput.value = row.programId ? String(row.programId) : "";
               deptNameInput.value = row.name || "";
               if (deptCodeInput) deptCodeInput.value = row.code || "";
               if (deptStatusInput) deptStatusInput.value = String(row.status).toLowerCase() === "inactive" ? "Inactive" : "Active";
               if (deptHeading) deptHeading.textContent = `Edit Department (${row.name})`;
               cancelDeptBtn?.classList.remove("d-none");
               clearFieldErrors(deptForm);
+              syncDepartmentLockState();
             }
           },
           {
@@ -1540,13 +1607,15 @@ async function initSubjectsAndSemesters() {
       deptsTable = createDataTable({
         container: deptsHost,
         columns,
-        rows: departments,
+        rows: filteredDepts,
         pageSize: 8,
         searchPlaceholder: "Search department name or code...",
-        emptyMessage: "No departments configured."
+        emptyMessage: selectedProgramId
+          ? "No departments found under the selected course."
+          : "No departments configured."
       });
     } else {
-      deptsTable.updateRows(departments);
+      deptsTable.updateRows(filteredDepts);
     }
   };
 
@@ -1555,7 +1624,6 @@ async function initSubjectsAndSemesters() {
     const columns = [
       { key: "code", label: "Code" },
       { key: "name", label: "Course / Program" },
-      { key: "departmentName", label: "Department", render: (row) => row.departmentName || "—" },
       { key: "status", label: "Status", render: (row) => createRecordStatusBadge(row.status) },
       {
         key: "actions",
@@ -1616,6 +1684,13 @@ async function initSubjectsAndSemesters() {
   };
 
   const renderSubjects = () => {
+    const selectedProgId = subjectProgramInput?.value || "";
+    const selectedSemId = subjectSemesterInput?.value || "";
+    const filteredSubjects = subjects.filter((s) => {
+      if (selectedProgId && String(s.programId || "") !== String(selectedProgId)) return false;
+      if (selectedSemId && String(s.termId ?? s.semester ?? "") !== String(selectedSemId)) return false;
+      return true;
+    });
     const columns = [
       { key: "code", label: "Code" },
       { key: "name", label: "Subject Name" },
@@ -1680,13 +1755,15 @@ async function initSubjectsAndSemesters() {
       subjectsTable = createDataTable({
         container: subjectsHost,
         columns,
-        rows: subjects,
+        rows: filteredSubjects,
         pageSize: 8,
         searchPlaceholder: "Search subject code or name...",
-        emptyMessage: "No subjects configured."
+        emptyMessage: (selectedProgId || selectedSemId)
+          ? "No subjects match the selected course / semester."
+          : "No subjects configured."
       });
     } else {
-      subjectsTable.updateRows(subjects);
+      subjectsTable.updateRows(filteredSubjects);
     }
   };
 
@@ -1784,6 +1861,18 @@ async function initSubjectsAndSemesters() {
     }
   };
 
+  deptProgramInput?.addEventListener("change", () => {
+    deptProgramInput.classList.remove("is-invalid");
+    syncDepartmentLockState();
+    renderDepartments();
+  });
+
+  [subjectProgramInput, subjectSemesterInput].forEach((el) => {
+    el?.addEventListener("change", () => {
+      if (!subjectEditId?.value) renderSubjects();
+    });
+  });
+
   cancelDeptBtn?.addEventListener("click", resetDepartmentForm);
   cancelProgramBtn?.addEventListener("click", resetProgramForm);
   cancelSubjectBtn?.addEventListener("click", resetSubjectForm);
@@ -1811,6 +1900,7 @@ async function initSubjectsAndSemesters() {
     setFormPending(saveDeptBtn, true, "Saving...");
     try {
       const payload = {
+        programId: deptProgramInput?.value || null,
         name,
         code: code || undefined,
         isActive: (deptStatusInput?.value || "Active") === "Active"

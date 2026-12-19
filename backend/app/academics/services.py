@@ -41,10 +41,15 @@ def _parse_int(value, field_name: str) -> int | None:
 
 
 def serialize_department(dept: Department) -> dict:
+    prog = db.session.get(Program, dept.program_id) if dept.program_id else None
+    if prog is None:
+        prog = Program.query.filter_by(department_id=dept.id).order_by(Program.id.asc()).first()
     return {
         "id": dept.id,
         "name": dept.name,
         "code": dept.code,
+        "programId": prog.id if prog else None,
+        "programName": prog.name if prog else None,
         "status": "Active" if dept.is_active else "Inactive",
         "isActive": dept.is_active,
     }
@@ -143,8 +148,15 @@ def list_departments() -> list[dict]:
 def save_department(dept_id: int | None, payload: dict, actor_user_id: int) -> dict:
     name = str(payload.get("name") or "").strip()
     code = str(payload.get("code") or "").strip().upper() or None
+    program_id = _parse_int(payload.get("programId"), "programId")
     if not name:
         raise ApiError("Department name is required.", status_code=422, code="VALIDATION_ERROR", field_errors={"name": "Department name is required."})
+
+    prog = None
+    if program_id is not None:
+        prog = db.session.get(Program, program_id)
+        if not prog:
+            raise ApiError("Course / program not found.", status_code=404, code="NOT_FOUND")
 
     dup_filters = [func.lower(Department.name) == name.lower()]
     if code:
@@ -167,15 +179,25 @@ def save_department(dept_id: int | None, payload: dict, actor_user_id: int) -> d
         old_snap = serialize_department(dept)
         dept.name = name
         dept.code = code
+        if program_id is not None:
+            dept.program_id = program_id
         if "isActive" in payload or "status" in payload:
             dept.is_active = is_active
         action = "department.updated"
     else:
         old_snap = None
-        dept = Department(name=name, code=code, is_active=is_active)
+        dept = Department(
+            name=name,
+            code=code,
+            program_id=program_id,
+            is_active=is_active,
+        )
         db.session.add(dept)
         db.session.flush()
         action = "department.created"
+
+    if prog is not None and prog.department_id is None:
+        prog.department_id = dept.id
 
     record_audit_log(
         actor_user_id=actor_user_id,

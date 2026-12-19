@@ -406,8 +406,27 @@ def list_students(filters: Mapping[str, Any]) -> dict:
         if fallback_sec not in section_names:
             section_names.append(fallback_sec)
 
-    active_depts = [d.name for d in Department.query.filter_by(is_active=True).order_by(Department.name.asc()).all()]
-    active_progs = [p.name for p in Program.query.filter_by(is_active=True).order_by(Program.name.asc()).all()]
+    active_dept_rows = Department.query.filter_by(is_active=True).order_by(Department.name.asc()).all()
+    active_prog_rows = Program.query.filter_by(is_active=True).order_by(Program.name.asc()).all()
+    prog_by_id = {p.id: p for p in active_prog_rows}
+
+    active_depts = [d.name for d in active_dept_rows]
+    active_progs = [p.name for p in active_prog_rows]
+    dept_catalog = []
+    for d in active_dept_rows:
+        linked_prog = prog_by_id.get(d.program_id) if d.program_id else None
+        if linked_prog is None:
+            linked_prog = next((p for p in active_prog_rows if p.department_id == d.id), None)
+        dept_catalog.append(
+            {
+                "id": d.id,
+                "name": d.name,
+                "code": d.code,
+                "programId": linked_prog.id if linked_prog else None,
+                "programName": linked_prog.name if linked_prog else None,
+            }
+        )
+    prog_catalog = [{"id": p.id, "name": p.name, "code": p.code} for p in active_prog_rows]
     active_terms = [
         {
             "id": t.id,
@@ -435,7 +454,9 @@ def list_students(filters: Mapping[str, Any]) -> dict:
         "classes": serialized_classes,
         "semesters": active_terms,
         "departments": active_depts,
+        "departmentCatalog": dept_catalog,
         "programmes": active_progs,
+        "programCatalog": prog_catalog,
         "sections": section_names,
         "academicSessions": academic_sessions,
     }

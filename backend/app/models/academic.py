@@ -12,6 +12,9 @@ class Department(BaseModel):
     __tablename__ = "departments"
 
     id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
+    program_id = db.Column(
+        db.BigInteger, db.ForeignKey("programs.id", ondelete="RESTRICT"), nullable=True
+    )
     name = db.Column(db.String(120), nullable=False, unique=True)
     code = db.Column(db.String(30), unique=True)
     is_active = db.Column(db.Boolean, nullable=False, default=True)
