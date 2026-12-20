@@ -86,3 +86,15 @@ cd "c:\vs_code\PROJECTS\my_project\Smart Attendance System\backend"
 
 - **Backend Documentation:** [backend/README.md](backend/README.md) | [backend/api-specification.md](backend/api-specification.md) | [backend/database-schema.md](backend/database-schema.md)
 - **Frontend Documentation:** [frontend/README.md](frontend/README.md) | [frontend/api-contract.md](frontend/api-contract.md) | [frontend/architecture.md](frontend/architecture.md)
+
+
+
+
+Run:
+for backend:
+cd "c:\vs_code\PROJECTS\my_project\Smart Attendance System\backend"
+.\.venv\Scripts\python.exe run.py
+
+for frontend:
+cd "c:\vs_code\PROJECTS\my_project\Smart Attendance System\frontend"
+python -m http.server 5500
