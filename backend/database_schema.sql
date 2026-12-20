@@ -20,11 +20,13 @@ CREATE TABLE users (
 
 CREATE TABLE departments (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  program_id BIGINT,
   name VARCHAR(120) NOT NULL UNIQUE,
   code VARCHAR(30) UNIQUE,
   is_active BOOLEAN NOT NULL DEFAULT TRUE
 );
 
+-- Courses / Programs
 CREATE TABLE programs (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   department_id BIGINT REFERENCES departments(id) ON DELETE RESTRICT,
@@ -33,8 +35,17 @@ CREATE TABLE programs (
   is_active BOOLEAN NOT NULL DEFAULT TRUE
 );
 
+ALTER TABLE departments
+  ADD CONSTRAINT fk_departments_program
+  FOREIGN KEY (program_id) REFERENCES programs(id) ON DELETE RESTRICT;
+
+CREATE OR REPLACE VIEW courses AS
+  SELECT id, department_id, name, code, is_active FROM programs;
+
 CREATE TABLE academic_terms (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  program_id BIGINT REFERENCES programs(id) ON DELETE RESTRICT,
+  department_id BIGINT REFERENCES departments(id) ON DELETE RESTRICT,
   name VARCHAR(100) NOT NULL,
   academic_year VARCHAR(20) NOT NULL,
   semester_number SMALLINT,
@@ -42,7 +53,7 @@ CREATE TABLE academic_terms (
   ends_on DATE NOT NULL,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   CHECK (ends_on >= starts_on),
-  UNIQUE (name, academic_year)
+  UNIQUE (program_id, department_id, name, academic_year)
 );
 
 CREATE TABLE classes (
