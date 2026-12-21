@@ -103,5 +103,5 @@ python -m http.server 5500
 Poweshell me run karna hoga:
 cd "c:\vs_code\PROJECTS\my_project\Smart Attendance System\backend"
 .\.venv\Scripts\python.exe -c "from app import create_app; from app.extensions import db; app = create_app(); app.app_context().push(); db.create_all(); print('TABLES_CREATED')"
-.\.venv\Scripts\flask.exe seed-dev
+.\.venv\Scripts\python.exe -m flask --app run.py seed-dev
 
