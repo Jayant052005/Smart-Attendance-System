@@ -5,6 +5,7 @@ from flask_login import current_user
 
 from app.academics.services import (
     generate_terms,
+    get_academic_catalog,
     get_class_students_for_admin,
     list_classes,
     list_departments,
@@ -209,15 +210,16 @@ def status_subject_route(subject_id: int):
 def get_classes_overview_route():
     from app.teachers.services import list_assignments, list_teachers
 
+    catalog = get_academic_catalog()
     teachers_res = list_teachers({"perPage": 200})
     return jsonify(
         {
-            "classes": list_classes(),
-            "semesters": list_terms(),
-            "departments": list_departments(),
-            "programs": list_programs(),
+            "classes": catalog["classes"],
+            "semesters": catalog["semesters"],
+            "departments": catalog["departments"],
+            "programs": catalog["programs"],
             "teachers": teachers_res["items"],
-            "subjects": list_subjects(),
+            "subjects": catalog["subjects"],
             "assignments": list_assignments({}),
         }
     ), 200
@@ -226,12 +228,4 @@ def get_classes_overview_route():
 @admin_academics_bp.get("/academic-catalog")
 @require_admin
 def get_academic_catalog_route():
-    return jsonify(
-        {
-            "departments": list_departments(),
-            "programs": list_programs(),
-            "subjects": list_subjects(),
-            "semesters": list_terms(),
-            "classes": list_classes(),
-        }
-    ), 200
+    return jsonify(get_academic_catalog()), 200

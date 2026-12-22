@@ -392,7 +392,7 @@ export async function getAdminStudents(filters = {}) {
       academicSessions: MOCK_ADMIN_DATA.academicSessions || []
     };
   }
-  return apiRequest(`/admin/students${buildQueryString(filters)}`, { method: "GET" });
+  return apiRequest(`/admin/students${buildQueryString({ perPage: 500, ...filters })}`, { method: "GET" });
 }
 
 export async function exportAdminStudents(filters = {}, previewRows = []) {
@@ -481,6 +481,17 @@ export async function saveAdminClass(id, payload) {
     method: id ? "PUT" : "POST",
     body: JSON.stringify(payload)
   });
+}
+
+export async function getAdminClassStudents(classId) {
+  if (APP_CONFIG.useMockData) {
+    const { MOCK_ADMIN_DATA } = await getMockModule();
+    return {
+      classInfo: MOCK_ADMIN_DATA.classes.find((c) => String(c.id) === String(classId)) || null,
+      items: MOCK_ADMIN_DATA.students.filter((s) => String(s.classId) === String(classId))
+    };
+  }
+  return apiRequest(`/admin/classes/${encodeURIComponent(classId)}/students?perPage=500`, { method: "GET" });
 }
 
 export async function setAdminClassStatus(id, status) {

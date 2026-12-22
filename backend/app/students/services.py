@@ -87,7 +87,9 @@ def resolve_academic_class(payload: dict) -> AcademicClass:
             )
         )
         if dept:
-            prog = prog_q.filter(Program.department_id == dept.id).first()
+            prog = prog_q.filter(
+                or_(Program.id == dept.program_id, Program.department_id == dept.id)
+            ).first()
             if not prog:
                 prog = prog_q.filter(Program.department_id.is_(None)).first()
         else:
@@ -149,6 +151,7 @@ def resolve_academic_class(payload: dict) -> AcademicClass:
             term_id=term.id,
             name=cls_name,
             section=section.upper() if len(section) <= 2 else section,
+            capacity=60,
             is_active=True,
         )
         db.session.add(cls)
@@ -156,23 +159,40 @@ def resolve_academic_class(payload: dict) -> AcademicClass:
     return cls
 
 
-def serialize_student(student: Student, enrollment: StudentEnrollment | None = None) -> dict:
-    user = student.user
-    if enrollment is None:
+def serialize_student(
+    student: Student,
+    enrollment: StudentEnrollment | None = None,
+    *,
+    user_map: dict[int, User] | None = None,
+    class_map: dict[int, AcademicClass] | None = None,
+    dept_map: dict[int, Department] | None = None,
+    prog_map: dict[int, Program] | None = None,
+    term_map: dict[int, AcademicTerm] | None = None,
+    qr_map: dict[int, StudentQRIdentifier] | None = None,
+) -> dict:
+    user = user_map.get(student.user_id) if user_map is not None else student.user
+    if enrollment is None and class_map is None:
         enrollment = StudentEnrollment.query.filter_by(
             student_id=student.id, status="active"
         ).first()
 
-    cls = db.session.get(AcademicClass, enrollment.class_id) if enrollment else None
-    dept = db.session.get(Department, cls.department_id) if cls and cls.department_id else None
-    prog = db.session.get(Program, cls.program_id) if cls and cls.program_id else None
-    term = db.session.get(AcademicTerm, cls.term_id) if cls else None
-
-    latest_qr = (
-        StudentQRIdentifier.query.filter_by(student_id=student.id)
-        .order_by(StudentQRIdentifier.id.desc())
-        .first()
+    cls = (
+        (class_map.get(enrollment.class_id) if class_map is not None else db.session.get(AcademicClass, enrollment.class_id))
+        if enrollment
+        else None
     )
+    dept = (dept_map.get(cls.department_id) if dept_map is not None else db.session.get(Department, cls.department_id)) if cls and cls.department_id else None
+    prog = (prog_map.get(cls.program_id) if prog_map is not None else db.session.get(Program, cls.program_id)) if cls and cls.program_id else None
+    term = (term_map.get(cls.term_id) if term_map is not None else db.session.get(AcademicTerm, cls.term_id)) if cls else None
+
+    if qr_map is not None:
+        latest_qr = qr_map.get(student.id)
+    else:
+        latest_qr = (
+            StudentQRIdentifier.query.filter_by(student_id=student.id)
+            .order_by(StudentQRIdentifier.id.desc())
+            .first()
+        )
     if not latest_qr:
         qr_status = "none"
     elif latest_qr.revoked_at is None:
@@ -305,7 +325,7 @@ def list_students(filters: Mapping[str, Any]) -> dict:
     section = str(filters.get("section") or "").strip()
     status = str(filters.get("status") or "").strip().lower()
     page = max(1, _parse_int(filters.get("page"), "page") or 1)
-    per_page = min(100, max(1, _parse_int(filters.get("perPage"), "perPage") or 20))
+    per_page = min(500, max(1, _parse_int(filters.get("perPage"), "perPage") or 20))
 
     query = (
         db.session.query(Student, StudentEnrollment)
@@ -409,6 +429,7 @@ def list_students(filters: Mapping[str, Any]) -> dict:
     active_dept_rows = Department.query.filter_by(is_active=True).order_by(Department.name.asc()).all()
     active_prog_rows = Program.query.filter_by(is_active=True).order_by(Program.name.asc()).all()
     prog_by_id = {p.id: p for p in active_prog_rows}
+    dept_by_id = {d.id: d for d in active_dept_rows}
 
     active_depts = [d.name for d in active_dept_rows]
     active_progs = [p.name for p in active_prog_rows]
@@ -431,6 +452,10 @@ def list_students(filters: Mapping[str, Any]) -> dict:
         {
             "id": t.id,
             "name": t.name,
+            "programId": t.program_id,
+            "programName": prog_by_id[t.program_id].name if t.program_id in prog_by_id else None,
+            "departmentId": t.department_id,
+            "departmentName": dept_by_id[t.department_id].name if t.department_id in dept_by_id else None,
             "academicYear": t.academic_year,
             "semesterNumber": t.semester_number,
             "status": "Active" if t.is_active else "Inactive",
@@ -442,8 +467,34 @@ def list_students(filters: Mapping[str, Any]) -> dict:
         reverse=True,
     )
 
+    class_map = {c.id: c for c in all_classes}
+    stu_ids = [stu.id for stu, _ in rows]
+    user_ids = [stu.user_id for stu, _ in rows]
+    user_map = {u.id: u for u in User.query.filter(User.id.in_(user_ids)).all()} if user_ids else {}
+    qr_map: dict[int, StudentQRIdentifier] = {}
+    if stu_ids:
+        for qr in (
+            StudentQRIdentifier.query.filter(StudentQRIdentifier.student_id.in_(stu_ids))
+            .order_by(StudentQRIdentifier.id.desc())
+            .all()
+        ):
+            if qr.student_id not in qr_map:
+                qr_map[qr.student_id] = qr
+
     return {
-        "items": [serialize_student(stu, enr) for stu, enr in rows],
+        "items": [
+            serialize_student(
+                stu,
+                enr,
+                user_map=user_map,
+                class_map=class_map,
+                dept_map=dept_map,
+                prog_map=prog_map,
+                term_map=term_map,
+                qr_map=qr_map,
+            )
+            for stu, enr in rows
+        ],
         "total": total,
         "page": page,
         "perPage": per_page,
