@@ -7,10 +7,13 @@
 const runtimeOverride = typeof window !== "undefined" && window.__SC_CONFIG__ ? window.__SC_CONFIG__ : {};
 
 const isFileProtocol = typeof window !== "undefined" && window.location.protocol === "file:";
-const defaultApiBaseUrl =
-  typeof window !== "undefined" && window.location.port === "5500"
-    ? `${window.location.protocol}//${window.location.hostname}:5000/api/v1`
-    : "/api/v1";
+const isLocalHost =
+  typeof window !== "undefined" &&
+  (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") &&
+  window.location.port !== "5000";
+const defaultApiBaseUrl = isLocalHost
+  ? `${window.location.protocol}//${window.location.hostname}:5000/api/v1`
+  : "/api/v1";
 
 export const APP_CONFIG = {
   apiBaseUrl: runtimeOverride.apiBaseUrl || defaultApiBaseUrl,
