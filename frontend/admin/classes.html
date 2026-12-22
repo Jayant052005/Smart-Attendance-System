@@ -15,8 +15,8 @@
   <main id="sc-page-content">
     <div class="sc-page-header">
       <div>
-        <h1 class="sc-page-title">Classes, Batches &amp; Teacher Assignments</h1>
-        <p class="sc-label-muted mb-0">Manage academic batches and map teachers to classes and subjects.</p>
+        <h1 class="sc-page-title">Classes &amp; Teacher Assignments</h1>
+        <p class="sc-label-muted mb-0">Manage academic classes and map teachers to classes and subjects.</p>
       </div>
     </div>
 
@@ -24,7 +24,7 @@
       <ul class="nav nav-pills gap-2 mb-4" id="classesPageTabs" role="tablist">
         <li class="nav-item" role="presentation">
           <button class="nav-link active sc-touch-target" id="tab-classes-mgmt" data-bs-toggle="pill" data-bs-target="#classesPane" type="button" role="tab" aria-controls="classesPane" aria-selected="true">
-            <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Classes &amp; Batches
+            <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i> Classes
           </button>
         </li>
         <li class="nav-item" role="presentation">
@@ -32,29 +32,53 @@
             <i class="bi bi-person-check me-1" aria-hidden="true"></i> Teacher Assignments
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link sc-touch-target" id="tab-class-students-mgmt" data-bs-toggle="pill" data-bs-target="#classStudentsPane" type="button" role="tab" aria-controls="classStudentsPane" aria-selected="false">
+            <i class="bi bi-people me-1" aria-hidden="true"></i> Class Students
+          </button>
+        </li>
       </ul>
 
       <div class="tab-content">
-        <!-- Classes & Batches Pane -->
+        <!-- Classes Pane -->
         <div class="tab-pane fade show active" id="classesPane" role="tabpanel" aria-labelledby="tab-classes-mgmt">
-          <h2 id="classFormHeading" class="sc-section-title">Add Class / Batch</h2>
+          <h2 id="classFormHeading" class="sc-section-title">Add Class</h2>
           <form id="adminClassForm" class="mb-4" novalidate>
             <input id="classEditId" type="hidden" value="">
             <div class="row g-3">
               <div class="col-12 col-md-4">
+                <label for="classNameInput" class="form-label">Class Name <span class="text-danger">*</span></label>
+                <input id="classNameInput" type="text" class="form-control sc-touch-target" placeholder="e.g. CSE-A" required>
+                <div class="invalid-feedback">Class name is required.</div>
+              </div>
+              <div class="col-12 col-md-4">
                 <label for="classProgrammeInput" class="form-label">Course / Programme <span class="text-danger">*</span></label>
                 <select id="classProgrammeInput" class="form-select sc-touch-target" required></select>
                 <div class="invalid-feedback">Course / Programme is required.</div>
+              </div>
+              <div class="col-12 col-md-4">
+                <label for="classDepartmentInput" class="form-label">Department <span class="text-danger">*</span></label>
+                <select id="classDepartmentInput" class="form-select sc-touch-target" required></select>
+                <div class="invalid-feedback">Department is required.</div>
               </div>
               <div class="col-12 col-md-3">
                 <label for="classSemesterInput" class="form-label">Semester <span class="text-danger">*</span></label>
                 <select id="classSemesterInput" class="form-select sc-touch-target" required></select>
                 <div class="invalid-feedback">Semester is required.</div>
               </div>
-              <div class="col-12 col-md-2">
-                <label for="classBatchInput" class="form-label">Batch Code <span class="text-danger">*</span></label>
-                <input id="classBatchInput" type="text" class="form-control sc-touch-target" placeholder="e.g. CS-C" required>
-                <div class="invalid-feedback">Batch code is required.</div>
+              <div class="col-12 col-md-3">
+                <label for="classSectionInput" class="form-label">Section <span class="text-danger">*</span></label>
+                <select id="classSectionInput" class="form-select sc-touch-target" required>
+                  <option value="Section A" selected>Section A</option>
+                  <option value="Section B">Section B</option>
+                  <option value="Section C">Section C</option>
+                </select>
+                <div class="invalid-feedback">Section is required.</div>
+              </div>
+              <div class="col-12 col-md-3">
+                <label for="classBatchInput" class="form-label">Batch Year <span class="text-danger">*</span></label>
+                <input id="classBatchInput" type="text" class="form-control sc-touch-target" placeholder="e.g. 2025-26" required>
+                <div class="invalid-feedback">Batch year is required.</div>
               </div>
               <div class="col-12 col-md-3">
                 <label for="classCapacityInput" class="form-label">Capacity <span class="text-danger">*</span></label>
@@ -68,7 +92,7 @@
             </div>
           </form>
 
-          <h3 class="h6 fw-semibold mb-3">Registered Classes &amp; Batches</h3>
+          <h3 class="h6 fw-semibold mb-3">Registered Classes</h3>
           <div id="adminClassesTable"></div>
         </div>
 
@@ -83,9 +107,9 @@
                 <div class="invalid-feedback">Please select a teacher.</div>
               </div>
               <div class="col-12 col-md-4">
-                <label for="assignClassSelect" class="form-label">Class / Batch <span class="text-danger">*</span></label>
+                <label for="assignClassSelect" class="form-label">Class <span class="text-danger">*</span></label>
                 <select id="assignClassSelect" class="form-select sc-touch-target" required></select>
-                <div class="invalid-feedback">Please select a class/batch.</div>
+                <div class="invalid-feedback">Please select a class.</div>
               </div>
               <div class="col-12 col-md-4">
                 <label for="assignSubjectSelect" class="form-label">Subject <span class="text-danger">*</span></label>
@@ -100,6 +124,26 @@
 
           <h3 class="h6 fw-semibold mb-3">Active Teacher Assignments</h3>
           <div id="adminAssignmentsTable"></div>
+        </div>
+
+        <!-- Class Students Roster Pane -->
+        <div class="tab-pane fade" id="classStudentsPane" role="tabpanel" aria-labelledby="tab-class-students-mgmt">
+          <div class="row g-3 align-items-end mb-3">
+            <div class="col-12 col-md-3">
+              <label for="classStudentsSearch" class="form-label">Search Class</label>
+              <input id="classStudentsSearch" type="search" class="form-control sc-touch-target" placeholder="Type class name...">
+            </div>
+            <div class="col-12 col-md-4">
+              <label for="classStudentsSelect" class="form-label">Select Class <span class="text-danger">*</span></label>
+              <select id="classStudentsSelect" class="form-select sc-touch-target"></select>
+            </div>
+            <div class="col-12 col-md-5">
+              <div id="classStudentsSummary" class="alert alert-light border mb-0 py-2 px-3 sc-label-muted">
+                Select a class to view enrolled student count and details.
+              </div>
+            </div>
+          </div>
+          <div id="adminClassStudentsTable"></div>
         </div>
       </div>
     </section>

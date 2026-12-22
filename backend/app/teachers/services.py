@@ -44,9 +44,14 @@ def _parse_int(value: Any, field_name: str) -> int | None:
         ) from exc
 
 
-def serialize_teacher(teacher: Teacher) -> dict:
-    user = teacher.user
-    dept = db.session.get(Department, teacher.department_id) if teacher.department_id else None
+def serialize_teacher(
+    teacher: Teacher,
+    *,
+    user_map: dict[int, User] | None = None,
+    dept_map: dict[int, Department] | None = None,
+) -> dict:
+    user = user_map.get(teacher.user_id) if user_map is not None else teacher.user
+    dept = (dept_map.get(teacher.department_id) if dept_map is not None else db.session.get(Department, teacher.department_id)) if teacher.department_id else None
     return {
         "id": teacher.id,
         "userId": user.id,
@@ -63,15 +68,24 @@ def serialize_teacher(teacher: Teacher) -> dict:
     }
 
 
-def serialize_assignment(asn: TeacherAssignment) -> dict:
-    teacher = db.session.get(Teacher, asn.teacher_id)
-    cls = db.session.get(AcademicClass, asn.class_id)
-    subj = db.session.get(Subject, asn.subject_id)
-    term = db.session.get(AcademicTerm, asn.term_id)
+def serialize_assignment(
+    asn: TeacherAssignment,
+    *,
+    teacher_map: dict[int, Teacher] | None = None,
+    user_map: dict[int, User] | None = None,
+    class_map: dict[int, AcademicClass] | None = None,
+    subj_map: dict[int, Subject] | None = None,
+    term_map: dict[int, AcademicTerm] | None = None,
+) -> dict:
+    teacher = teacher_map.get(asn.teacher_id) if teacher_map is not None else db.session.get(Teacher, asn.teacher_id)
+    teacher_user = (user_map.get(teacher.user_id) if user_map is not None else teacher.user) if teacher else None
+    cls = class_map.get(asn.class_id) if class_map is not None else db.session.get(AcademicClass, asn.class_id)
+    subj = subj_map.get(asn.subject_id) if subj_map is not None else db.session.get(Subject, asn.subject_id)
+    term = term_map.get(asn.term_id) if term_map is not None else db.session.get(AcademicTerm, asn.term_id)
     return {
         "id": asn.id,
         "teacherId": asn.teacher_id,
-        "teacherName": teacher.user.full_name if teacher else None,
+        "teacherName": teacher_user.full_name if teacher_user else None,
         "employeeCode": teacher.employee_id if teacher else None,
         "classId": asn.class_id,
         "className": cls.name if cls else None,
@@ -195,8 +209,12 @@ def list_teachers(filters: Mapping[str, Any]) -> dict:
 
     total = query.count()
     rows = query.order_by(Teacher.id.desc()).offset((page - 1) * per_page).limit(per_page).all()
+    user_ids = [t.user_id for t in rows]
+    dept_ids = [t.department_id for t in rows if t.department_id]
+    user_map = {u.id: u for u in User.query.filter(User.id.in_(user_ids)).all()} if user_ids else {}
+    dept_map = {d.id: d for d in Department.query.filter(Department.id.in_(dept_ids)).all()} if dept_ids else {}
     return {
-        "items": [serialize_teacher(t) for t in rows],
+        "items": [serialize_teacher(t, user_map=user_map, dept_map=dept_map) for t in rows],
         "total": total,
         "page": page,
         "perPage": per_page,
@@ -397,7 +415,29 @@ def list_assignments(filters: Mapping[str, Any]) -> list[dict]:
         query = query.filter(TeacherAssignment.term_id == term_id)
 
     rows = query.order_by(TeacherAssignment.id.desc()).all()
-    return [serialize_assignment(r) for r in rows]
+    if not rows:
+        return []
+    t_ids = {r.teacher_id for r in rows}
+    c_ids = {r.class_id for r in rows}
+    s_ids = {r.subject_id for r in rows}
+    term_ids = {r.term_id for r in rows}
+    teacher_map = {t.id: t for t in Teacher.query.filter(Teacher.id.in_(t_ids)).all()}
+    u_ids = {t.user_id for t in teacher_map.values()}
+    user_map = {u.id: u for u in User.query.filter(User.id.in_(u_ids)).all()} if u_ids else {}
+    class_map = {c.id: c for c in AcademicClass.query.filter(AcademicClass.id.in_(c_ids)).all()}
+    subj_map = {s.id: s for s in Subject.query.filter(Subject.id.in_(s_ids)).all()}
+    term_map = {t.id: t for t in AcademicTerm.query.filter(AcademicTerm.id.in_(term_ids)).all()}
+    return [
+        serialize_assignment(
+            r,
+            teacher_map=teacher_map,
+            user_map=user_map,
+            class_map=class_map,
+            subj_map=subj_map,
+            term_map=term_map,
+        )
+        for r in rows
+    ]
 
 
 def deactivate_assignment(assignment_id: int, actor_user_id: int) -> dict:
@@ -445,12 +485,17 @@ def get_my_assigned_classes() -> list[dict]:
     if not assignments:
         return []
 
+    c_ids = {a.class_id for a in assignments}
+    s_ids = {a.subject_id for a in assignments}
+    class_map = {c.id: c for c in AcademicClass.query.filter(AcademicClass.id.in_(c_ids)).all()}
+    subj_map = {s.id: s for s in Subject.query.filter(Subject.id.in_(s_ids)).all()}
+
     by_class: dict[int, dict] = {}
     for asn in assignments:
-        cls = db.session.get(AcademicClass, asn.class_id)
+        cls = class_map.get(asn.class_id)
         if not cls or not cls.is_active:
             continue
-        subj = db.session.get(Subject, asn.subject_id)
+        subj = subj_map.get(asn.subject_id)
         if cls.id not in by_class:
             serialized = serialize_class(cls)
             serialized["totalStudents"] = serialized["studentCount"]
@@ -537,10 +582,16 @@ def get_my_timetable() -> list[dict]:
         .order_by(TimetableEntry.day_of_week.asc(), TimetableEntry.starts_at.asc())
         .all()
     )
+    if not rows:
+        return []
+    c_ids = {e.class_id for e in rows}
+    s_ids = {e.subject_id for e in rows}
+    class_map = {c.id: c for c in AcademicClass.query.filter(AcademicClass.id.in_(c_ids)).all()}
+    subj_map = {s.id: s for s in Subject.query.filter(Subject.id.in_(s_ids)).all()}
     items = []
     for entry in rows:
-        cls = db.session.get(AcademicClass, entry.class_id)
-        subj = db.session.get(Subject, entry.subject_id)
+        cls = class_map.get(entry.class_id)
+        subj = subj_map.get(entry.subject_id)
         items.append(
             {
                 "id": entry.id,

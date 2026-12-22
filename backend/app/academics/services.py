@@ -9,6 +9,7 @@ from app.extensions import db
 from app.models.academic import AcademicClass, AcademicTerm, Department, Program, Subject
 from app.models.enrollment import StudentEnrollment
 from app.models.profiles import Student
+from app.models.security import StudentQRIdentifier
 from app.models.user import User
 from app.security.audit import record_audit_log
 from app.students.services import serialize_student
@@ -40,10 +41,19 @@ def _parse_int(value, field_name: str) -> int | None:
         ) from exc
 
 
-def serialize_department(dept: Department) -> dict:
-    prog = db.session.get(Program, dept.program_id) if dept.program_id else None
-    if prog is None:
-        prog = Program.query.filter_by(department_id=dept.id).order_by(Program.id.asc()).first()
+def serialize_department(
+    dept: Department,
+    prog_map: dict[int, Program] | None = None,
+    prog_by_dept: dict[int, Program] | None = None,
+) -> dict:
+    if prog_map is not None:
+        prog = prog_map.get(dept.program_id) if dept.program_id else None
+        if prog is None and prog_by_dept is not None:
+            prog = prog_by_dept.get(dept.id)
+    else:
+        prog = db.session.get(Program, dept.program_id) if dept.program_id else None
+        if prog is None:
+            prog = Program.query.filter_by(department_id=dept.id).order_by(Program.id.asc()).first()
     return {
         "id": dept.id,
         "name": dept.name,
@@ -55,8 +65,11 @@ def serialize_department(dept: Department) -> dict:
     }
 
 
-def serialize_program(prog: Program) -> dict:
-    dept = db.session.get(Department, prog.department_id) if prog.department_id else None
+def serialize_program(prog: Program, dept_map: dict[int, Department] | None = None) -> dict:
+    if dept_map is not None:
+        dept = dept_map.get(prog.department_id) if prog.department_id else None
+    else:
+        dept = db.session.get(Department, prog.department_id) if prog.department_id else None
     return {
         "id": prog.id,
         "departmentId": prog.department_id,
@@ -68,9 +81,19 @@ def serialize_program(prog: Program) -> dict:
     }
 
 
-def serialize_term(term: AcademicTerm) -> dict:
-    prog = db.session.get(Program, term.program_id) if term.program_id else None
-    dept = db.session.get(Department, term.department_id) if term.department_id else None
+def serialize_term(
+    term: AcademicTerm,
+    prog_map: dict[int, Program] | None = None,
+    dept_map: dict[int, Department] | None = None,
+) -> dict:
+    if prog_map is not None:
+        prog = prog_map.get(term.program_id) if term.program_id else None
+    else:
+        prog = db.session.get(Program, term.program_id) if term.program_id else None
+    if dept_map is not None:
+        dept = dept_map.get(term.department_id) if term.department_id else None
+    else:
+        dept = db.session.get(Department, term.department_id) if term.department_id else None
     return {
         "id": term.id,
         "programId": term.program_id,
@@ -88,10 +111,16 @@ def serialize_term(term: AcademicTerm) -> dict:
     }
 
 
-def serialize_class(cls: AcademicClass, student_count: int | None = None) -> dict:
-    dept = db.session.get(Department, cls.department_id) if cls.department_id else None
-    prog = db.session.get(Program, cls.program_id) if cls.program_id else None
-    term = db.session.get(AcademicTerm, cls.term_id)
+def serialize_class(
+    cls: AcademicClass,
+    student_count: int | None = None,
+    dept_map: dict[int, Department] | None = None,
+    prog_map: dict[int, Program] | None = None,
+    term_map: dict[int, AcademicTerm] | None = None,
+) -> dict:
+    dept = (dept_map.get(cls.department_id) if dept_map is not None else db.session.get(Department, cls.department_id)) if cls.department_id else None
+    prog = (prog_map.get(cls.program_id) if prog_map is not None else db.session.get(Program, cls.program_id)) if cls.program_id else None
+    term = term_map.get(cls.term_id) if term_map is not None else db.session.get(AcademicTerm, cls.term_id)
     if student_count is None:
         student_count = (
             db.session.query(StudentEnrollment.id)
@@ -124,12 +153,17 @@ def serialize_class(cls: AcademicClass, student_count: int | None = None) -> dic
     }
 
 
-def serialize_subject(subj: Subject) -> dict:
-    prog = db.session.get(Program, subj.program_id) if subj.program_id else None
-    term = db.session.get(AcademicTerm, subj.term_id)
-    dept = db.session.get(Department, term.department_id) if term and term.department_id else None
+def serialize_subject(
+    subj: Subject,
+    prog_map: dict[int, Program] | None = None,
+    term_map: dict[int, AcademicTerm] | None = None,
+    dept_map: dict[int, Department] | None = None,
+) -> dict:
+    prog = (prog_map.get(subj.program_id) if prog_map is not None else db.session.get(Program, subj.program_id)) if subj.program_id else None
+    term = term_map.get(subj.term_id) if term_map is not None else db.session.get(AcademicTerm, subj.term_id)
+    dept = (dept_map.get(term.department_id) if dept_map is not None else db.session.get(Department, term.department_id)) if term and term.department_id else None
     if not prog and term and term.program_id:
-        prog = db.session.get(Program, term.program_id)
+        prog = prog_map.get(term.program_id) if prog_map is not None else db.session.get(Program, term.program_id)
     return {
         "id": subj.id,
         "code": subj.code,
@@ -153,7 +187,13 @@ def serialize_subject(subj: Subject) -> dict:
 
 def list_departments() -> list[dict]:
     rows = Department.query.order_by(Department.name.asc()).all()
-    return [serialize_department(r) for r in rows]
+    progs = Program.query.order_by(Program.id.asc()).all()
+    prog_map = {p.id: p for p in progs}
+    prog_by_dept: dict[int, Program] = {}
+    for p in progs:
+        if p.department_id and p.department_id not in prog_by_dept:
+            prog_by_dept[p.department_id] = p
+    return [serialize_department(r, prog_map=prog_map, prog_by_dept=prog_by_dept) for r in rows]
 
 
 def save_department(dept_id: int | None, payload: dict, actor_user_id: int) -> dict:
@@ -246,7 +286,8 @@ def set_department_status(dept_id: int, is_active: bool, actor_user_id: int) -> 
 
 def list_programs() -> list[dict]:
     rows = Program.query.order_by(Program.name.asc()).all()
-    return [serialize_program(r) for r in rows]
+    dept_map = {d.id: d for d in Department.query.all()}
+    return [serialize_program(r, dept_map=dept_map) for r in rows]
 
 
 def save_program(prog_id: int | None, payload: dict, actor_user_id: int) -> dict:
@@ -334,7 +375,9 @@ def set_program_status(prog_id: int, is_active: bool, actor_user_id: int) -> dic
 
 def list_terms() -> list[dict]:
     rows = AcademicTerm.query.order_by(AcademicTerm.academic_year.desc(), AcademicTerm.semester_number.asc()).all()
-    return [serialize_term(r) for r in rows]
+    prog_map = {p.id: p for p in Program.query.all()}
+    dept_map = {d.id: d for d in Department.query.all()}
+    return [serialize_term(r, prog_map=prog_map, dept_map=dept_map) for r in rows]
 
 
 def _default_term_dates(academic_year: str) -> tuple[date, date]:
@@ -520,6 +563,9 @@ def set_term_status(term_id: int, is_active: bool, actor_user_id: int) -> dict:
 
 def list_classes() -> list[dict]:
     rows = AcademicClass.query.order_by(AcademicClass.name.asc()).all()
+    dept_map = {d.id: d for d in Department.query.all()}
+    prog_map = {p.id: p for p in Program.query.all()}
+    term_map = {t.id: t for t in AcademicTerm.query.all()}
     counts = dict(
         db.session.query(StudentEnrollment.class_id, func.count(StudentEnrollment.id))
         .join(Student, Student.id == StudentEnrollment.student_id)
@@ -528,7 +574,10 @@ def list_classes() -> list[dict]:
         .group_by(StudentEnrollment.class_id)
         .all()
     )
-    return [serialize_class(c, student_count=counts.get(c.id, 0)) for c in rows]
+    return [
+        serialize_class(c, student_count=counts.get(c.id, 0), dept_map=dept_map, prog_map=prog_map, term_map=term_map)
+        for c in rows
+    ]
 
 
 def save_class(class_id: int | None, payload: dict, actor_user_id: int) -> dict:
@@ -648,9 +697,44 @@ def get_class_students_for_admin(class_id: int) -> dict:
         .order_by(Student.roll_number.asc())
         .all()
     )
+    class_map = {cls.id: cls}
+    dept_map = {cls.department_id: db.session.get(Department, cls.department_id)} if cls.department_id else {}
+    prog_map = {cls.program_id: db.session.get(Program, cls.program_id)} if cls.program_id else {}
+    term_map = {cls.term_id: db.session.get(AcademicTerm, cls.term_id)} if cls.term_id else {}
+    stu_ids = [stu.id for stu, _ in rows]
+    user_ids = [stu.user_id for stu, _ in rows]
+    user_map = {u.id: u for u in User.query.filter(User.id.in_(user_ids)).all()} if user_ids else {}
+    qr_map: dict[int, StudentQRIdentifier] = {}
+    if stu_ids:
+        for qr in (
+            StudentQRIdentifier.query.filter(StudentQRIdentifier.student_id.in_(stu_ids))
+            .order_by(StudentQRIdentifier.id.desc())
+            .all()
+        ):
+            if qr.student_id not in qr_map:
+                qr_map[qr.student_id] = qr
+
     return {
-        "classInfo": serialize_class(cls, student_count=len(rows)),
-        "items": [serialize_student(stu, enr) for stu, enr in rows],
+        "classInfo": serialize_class(
+            cls,
+            student_count=len(rows),
+            dept_map=dept_map,
+            prog_map=prog_map,
+            term_map=term_map,
+        ),
+        "items": [
+            serialize_student(
+                stu,
+                enr,
+                user_map=user_map,
+                class_map=class_map,
+                dept_map=dept_map,
+                prog_map=prog_map,
+                term_map=term_map,
+                qr_map=qr_map,
+            )
+            for stu, enr in rows
+        ],
     }
 
 
@@ -660,7 +744,46 @@ def get_class_students_for_admin(class_id: int) -> dict:
 
 def list_subjects() -> list[dict]:
     rows = Subject.query.order_by(Subject.code.asc()).all()
-    return [serialize_subject(r) for r in rows]
+    prog_map = {p.id: p for p in Program.query.all()}
+    term_map = {t.id: t for t in AcademicTerm.query.all()}
+    dept_map = {d.id: d for d in Department.query.all()}
+    return [serialize_subject(r, prog_map=prog_map, term_map=term_map, dept_map=dept_map) for r in rows]
+
+
+def get_academic_catalog() -> dict:
+    """Fetches all academic catalog entities in bulk to avoid N+1 remote DB round-trips."""
+    dept_rows = Department.query.order_by(Department.name.asc()).all()
+    prog_rows = Program.query.order_by(Program.name.asc()).all()
+    term_rows = AcademicTerm.query.order_by(AcademicTerm.academic_year.desc(), AcademicTerm.semester_number.asc()).all()
+    subj_rows = Subject.query.order_by(Subject.code.asc()).all()
+    class_rows = AcademicClass.query.order_by(AcademicClass.name.asc()).all()
+    counts = dict(
+        db.session.query(StudentEnrollment.class_id, func.count(StudentEnrollment.id))
+        .join(Student, Student.id == StudentEnrollment.student_id)
+        .join(User, User.id == Student.user_id)
+        .filter(StudentEnrollment.status == "active", User.__table__.c.is_active.is_(True))
+        .group_by(StudentEnrollment.class_id)
+        .all()
+    )
+
+    dept_map = {d.id: d for d in dept_rows}
+    prog_map = {p.id: p for p in prog_rows}
+    term_map = {t.id: t for t in term_rows}
+    prog_by_dept: dict[int, Program] = {}
+    for p in sorted(prog_rows, key=lambda x: x.id):
+        if p.department_id and p.department_id not in prog_by_dept:
+            prog_by_dept[p.department_id] = p
+
+    return {
+        "departments": [serialize_department(d, prog_map=prog_map, prog_by_dept=prog_by_dept) for d in dept_rows],
+        "programs": [serialize_program(p, dept_map=dept_map) for p in prog_rows],
+        "subjects": [serialize_subject(s, prog_map=prog_map, term_map=term_map, dept_map=dept_map) for s in subj_rows],
+        "semesters": [serialize_term(t, prog_map=prog_map, dept_map=dept_map) for t in term_rows],
+        "classes": [
+            serialize_class(c, student_count=counts.get(c.id, 0), dept_map=dept_map, prog_map=prog_map, term_map=term_map)
+            for c in class_rows
+        ],
+    }
 
 
 def save_subject(subject_id: int | None, payload: dict, actor_user_id: int) -> dict:

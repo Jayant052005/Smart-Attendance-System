@@ -16,6 +16,7 @@ from app.models.enrollment import TeacherAssignment
 from app.models.profiles import Teacher
 from app.models.security import AuditLog
 from app.models.timetable import Holiday, TimetableEntry, TimetableException
+from app.models.user import User
 from app.security.audit import record_audit_log
 from app.security.authz import get_authenticated_teacher
 
@@ -156,11 +157,21 @@ def _format_time_range(starts_ist: datetime | None, ends_ist: datetime | None) -
     return f"{starts_ist.strftime('%I:%M %p')} - {ends_ist.strftime('%I:%M %p')}"
 
 
-def serialize_session(session: ClassSession, include_history: bool = False) -> dict[str, Any]:
-    entry = db.session.get(TimetableEntry, session.timetable_entry_id)
-    cls = db.session.get(AcademicClass, entry.class_id) if entry else None
-    subj = db.session.get(Subject, entry.subject_id) if entry else None
-    teacher = db.session.get(Teacher, entry.teacher_id) if entry else None
+def serialize_session(
+    session: ClassSession,
+    include_history: bool = False,
+    *,
+    entry_map: dict[int, TimetableEntry] | None = None,
+    class_map: dict[int, AcademicClass] | None = None,
+    subj_map: dict[int, Subject] | None = None,
+    teacher_map: dict[int, Teacher] | None = None,
+    user_map: dict[int, User] | None = None,
+) -> dict[str, Any]:
+    entry = entry_map.get(session.timetable_entry_id) if entry_map is not None else db.session.get(TimetableEntry, session.timetable_entry_id)
+    cls = (class_map.get(entry.class_id) if class_map is not None else db.session.get(AcademicClass, entry.class_id)) if entry else None
+    subj = (subj_map.get(entry.subject_id) if subj_map is not None else db.session.get(Subject, entry.subject_id)) if entry else None
+    teacher = (teacher_map.get(entry.teacher_id) if teacher_map is not None else db.session.get(Teacher, entry.teacher_id)) if entry else None
+    teacher_user = (user_map.get(teacher.user_id) if user_map is not None else teacher.user) if teacher else None
 
     starts_ist = _as_ist(session.starts_at)
     ends_ist = _as_ist(session.ends_at)
@@ -194,7 +205,7 @@ def serialize_session(session: ClassSession, include_history: bool = False) -> d
         "subject": subj.name if subj else None,
         "subjectName": subj.name if subj else None,
         "teacherId": entry.teacher_id if entry else None,
-        "teacherName": teacher.user.full_name if teacher else None,
+        "teacherName": teacher_user.full_name if teacher_user else None,
         "termId": entry.term_id if entry else None,
         "room": entry.room if entry else None,
     }
@@ -638,7 +649,30 @@ def list_sessions(filters: Mapping[str, Any], *, actor_teacher: Teacher | None =
 
     rows = query.order_by(ClassSession.session_date.desc(), ClassSession.starts_at.asc()).all()
     include_history = str(filters.get("includeHistory") or "").strip().lower() in {"1", "true", "yes"}
-    return [serialize_session(s, include_history=include_history) for s in rows]
+    if not rows:
+        return []
+    e_ids = {s.timetable_entry_id for s in rows}
+    entry_map = {e.id: e for e in TimetableEntry.query.filter(TimetableEntry.id.in_(e_ids)).all()}
+    c_ids = {e.class_id for e in entry_map.values()}
+    s_ids = {e.subject_id for e in entry_map.values()}
+    t_ids = {e.teacher_id for e in entry_map.values()}
+    class_map = {c.id: c for c in AcademicClass.query.filter(AcademicClass.id.in_(c_ids)).all()} if c_ids else {}
+    subj_map = {s.id: s for s in Subject.query.filter(Subject.id.in_(s_ids)).all()} if s_ids else {}
+    teacher_map = {t.id: t for t in Teacher.query.filter(Teacher.id.in_(t_ids)).all()} if t_ids else {}
+    u_ids = {t.user_id for t in teacher_map.values()}
+    user_map = {u.id: u for u in User.query.filter(User.id.in_(u_ids)).all()} if u_ids else {}
+    return [
+        serialize_session(
+            s,
+            include_history=include_history,
+            entry_map=entry_map,
+            class_map=class_map,
+            subj_map=subj_map,
+            teacher_map=teacher_map,
+            user_map=user_map,
+        )
+        for s in rows
+    ]
 
 
 def get_session_detail(session_id: int, *, actor_teacher: Teacher | None = None) -> dict[str, Any]:

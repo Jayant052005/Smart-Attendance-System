@@ -25,13 +25,19 @@ admin_timetable_bp = Blueprint("admin_timetable", __name__, url_prefix="/admin")
 @admin_timetable_bp.get("/timetable")
 @require_admin
 def list_timetable_route():
-    return jsonify(
-        filter_and_paginate(
-            list_timetable_entries(request.args),
-            request.args,
-            search_fields=("className", "subjectCode", "subjectName", "teacherName", "room", "day"),
-        )
-    ), 200
+    from app.academics.services import get_academic_catalog
+    from app.teachers.services import list_teachers
+
+    res = filter_and_paginate(
+        list_timetable_entries(request.args),
+        request.args,
+        search_fields=("className", "subjectCode", "subjectName", "teacherName", "room", "day"),
+    )
+    catalog = get_academic_catalog()
+    res["classes"] = catalog["classes"]
+    res["subjects"] = catalog["subjects"]
+    res["teachers"] = list_teachers({"perPage": 200})["items"]
+    return jsonify(res), 200
 
 
 @admin_timetable_bp.post("/timetable")

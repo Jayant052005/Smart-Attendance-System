@@ -14,6 +14,7 @@ import {
   exportAdminReport,
   exportAdminStudents,
   getAdminClassesAndAssignments,
+  getAdminClassStudents,
   getAdminDashboard,
   getAdminHolidays,
   getAdminReports,
@@ -135,8 +136,13 @@ async function initDashboard() {
       const user = data.user || {};
       const summary = data.summary || {};
       const overviewBreakdown = data.overviewBreakdown || {};
-      const trend = data.trend || { labels: [], attendance: [] };
+      const rawTrend = data.trend;
+      const trend = Array.isArray(rawTrend)
+        ? { labels: rawTrend.map((t) => t.date), attendance: rawTrend.map((t) => t.percentage ?? 0) }
+        : (rawTrend || { labels: [], attendance: [] });
       const recentActivity = data.recentActivity || [];
+      const overallPct = summary.overallAttendance ?? summary.overallAttendancePct ?? 0;
+      const totalClassesCount = summary.totalClasses ?? summary.activeClasses ?? 0;
 
       if (welcomeName) welcomeName.textContent = `Welcome, ${user.name || "Super Admin"}`;
       if (welcomeMeta) {
@@ -147,8 +153,8 @@ async function initDashboard() {
         const cards = [
           { label: "Total Students", value: summary.totalStudents ?? 0, icon: "bi-mortarboard", accent: "primary" },
           { label: "Total Teachers", value: summary.totalTeachers ?? 0, icon: "bi-person-badge", accent: "teal" },
-          { label: "Overall Attendance", value: `${summary.overallAttendance ?? 0}%`, icon: "bi-percent", accent: "present" },
-          { label: "Total Classes", value: summary.totalClasses ?? 0, icon: "bi-diagram-3", accent: "purple" }
+          { label: "Overall Attendance", value: `${overallPct}%`, icon: "bi-percent", accent: "present" },
+          { label: "Total Classes", value: totalClassesCount, icon: "bi-diagram-3", accent: "purple" }
         ];
         const frag = document.createDocumentFragment();
         cards.forEach((c) => {
@@ -162,7 +168,7 @@ async function initDashboard() {
       if (ringHost) {
         ringHost.replaceChildren(
           createProgressRing({
-            percentage: summary.overallAttendance ?? 0,
+            percentage: overallPct,
             caption: "Institution",
             breakdown: [
               { key: "present", label: "Present", count: overviewBreakdown.present ?? 0 },
@@ -377,14 +383,49 @@ async function initStudents() {
     }
   };
 
+  const syncStudentSemesterOptions = (selectEl, selectedProgramName, selectedDeptName, placeholder, activeOnly = false) => {
+    if (!selectEl) return;
+    const prevVal = selectEl.value;
+    let list = activeOnly ? semesters.filter((s) => s.status !== "Inactive") : [...semesters];
+    if (selectedProgramName) {
+      list = list.filter((s) => s.programName === selectedProgramName);
+    }
+    if (selectedDeptName) {
+      list = list.filter((s) => s.departmentName === selectedDeptName);
+    }
+    const formatSemLabel = (s) => {
+      if (!selectedDeptName && (s.departmentName || s.programName)) {
+        const ctx = [s.programName, s.departmentName].filter(Boolean).join(" / ");
+        return `${s.name} (${ctx})`;
+      }
+      return s.name;
+    };
+    populateSelect(selectEl, list, placeholder, (s) => s.id, formatSemLabel);
+    if (prevVal && list.some((s) => String(s.id) === String(prevVal))) {
+      selectEl.value = prevVal;
+    }
+  };
+
   const syncClassFilterOptions = () => {
+    if (!filterClass) return;
+    const prevVal = filterClass.value;
+    const selProg = filterProgram?.value || "";
+    const selDept = filterDepartment?.value || "";
+    const selSem = filterSemester?.value || "";
+    let filtered = classes;
+    if (selProg) filtered = filtered.filter((c) => c.programme === selProg);
+    if (selDept) filtered = filtered.filter((c) => c.department === selDept);
+    if (selSem) filtered = filtered.filter((c) => String(c.termId ?? c.semester) === String(selSem));
     populateSelect(
       filterClass,
-      classes,
+      filtered,
       "All Classes",
       (c) => c.id,
-      (c) => `${c.batch} — ${c.programme} (${c.semesterLabel || c.semester})`
+      (c) => `${c.name || c.batch}${c.department ? ` — ${c.department}` : ""} (${c.semesterLabel || c.semester})`
     );
+    if (prevVal && filtered.some((c) => String(c.id) === String(prevVal))) {
+      filterClass.value = prevVal;
+    }
   };
 
   const getFilteredStudents = () => students.filter((s) => {
@@ -630,7 +671,7 @@ async function initStudents() {
 
       populateSelect(filterProgram, programmes, "All Programs", (p) => p, (p) => p);
       syncStudentDepartmentOptions(filterDepartment, filterProgram?.value || "", "All Departments");
-      populateSelect(filterSemester, semesters, "All Semesters", (s) => s.id, (s) => s.name);
+      syncStudentSemesterOptions(filterSemester, filterProgram?.value || "", filterDepartment?.value || "", "All Semesters");
       syncClassFilterOptions();
       populateSelect(filterSection, sections, "All Sections", (s) => s, (s) => s);
 
@@ -655,11 +696,26 @@ async function initStudents() {
 
   filterProgram?.addEventListener("change", () => {
     syncStudentDepartmentOptions(filterDepartment, filterProgram.value, "All Departments");
+    syncStudentSemesterOptions(filterSemester, filterProgram.value, filterDepartment?.value || "", "All Semesters");
+    syncClassFilterOptions();
     renderClassWiseSummary();
     renderTable();
   });
 
-  [filterDepartment, filterSemester, filterClass, filterSection].forEach((el) => {
+  filterDepartment?.addEventListener("change", () => {
+    syncStudentSemesterOptions(filterSemester, filterProgram?.value || "", filterDepartment.value, "All Semesters");
+    syncClassFilterOptions();
+    renderClassWiseSummary();
+    renderTable();
+  });
+
+  filterSemester?.addEventListener("change", () => {
+    syncClassFilterOptions();
+    renderClassWiseSummary();
+    renderTable();
+  });
+
+  [filterClass, filterSection].forEach((el) => {
     el?.addEventListener("change", () => {
       renderClassWiseSummary();
       renderTable();
@@ -667,10 +723,12 @@ async function initStudents() {
   });
 
   filterResetBtn?.addEventListener("click", () => {
-    [filterDepartment, filterProgram, filterSemester, filterClass, filterSection].forEach((el) => {
+    [filterProgram, filterDepartment, filterSemester, filterClass, filterSection].forEach((el) => {
       if (el) el.value = "";
     });
     syncStudentDepartmentOptions(filterDepartment, "", "All Departments");
+    syncStudentSemesterOptions(filterSemester, "", "", "All Semesters");
+    syncClassFilterOptions();
     table?.clearSearch();
     renderClassWiseSummary();
     renderTable();
@@ -917,6 +975,8 @@ async function initTeachers() {
 
   let teachers = [];
   let table = null;
+  const ttClassIdByLabel = new Map();
+  const ttClassLabelById = new Map();
 
   const resetForm = () => {
     form.reset();
@@ -1083,11 +1143,19 @@ async function initClassesAndAssignments() {
   const classesTableHost = document.getElementById("adminClassesTable");
   const assignForm = document.getElementById("adminAssignmentForm");
   const assignTableHost = document.getElementById("adminAssignmentsTable");
+  const classStudentsTabBtn = document.getElementById("tab-class-students-mgmt");
+  const classStudentsSearch = document.getElementById("classStudentsSearch");
+  const classStudentsSelect = document.getElementById("classStudentsSelect");
+  const classStudentsSummary = document.getElementById("classStudentsSummary");
+  const classStudentsTableHost = document.getElementById("adminClassStudentsTable");
   if (!classForm || !classesTableHost) return;
 
   const classEditId = document.getElementById("classEditId");
+  const classNameInput = document.getElementById("classNameInput");
   const programmeInput = document.getElementById("classProgrammeInput");
+  const departmentInput = document.getElementById("classDepartmentInput");
   const semesterInput = document.getElementById("classSemesterInput");
+  const sectionInput = document.getElementById("classSectionInput");
   const batchInput = document.getElementById("classBatchInput");
   const capacityInput = document.getElementById("classCapacityInput");
   const classHeading = document.getElementById("classFormHeading");
@@ -1100,6 +1168,7 @@ async function initClassesAndAssignments() {
   const saveAssignmentBtn = document.getElementById("saveAssignmentBtn");
 
   let classes = [];
+  let departments = [];
   let programs = [];
   let semesters = [];
   let teachers = [];
@@ -1107,30 +1176,117 @@ async function initClassesAndAssignments() {
   let assignments = [];
   let classesTable = null;
   let assignTable = null;
+  let classStudentsTable = null;
+  let syncClassStudentsSelectOptions = () => {};
+
+  const syncClassDepartmentOptions = (preserveValue = "") => {
+    if (!departmentInput) return;
+    const selectedProgName = programmeInput?.value || "";
+    const progObj = programs.find((p) => p.name === selectedProgName || String(p.id) === String(selectedProgName));
+    const activeDepts = departments.filter((d) => String(d.status).toLowerCase() !== "inactive");
+    const filteredDepts = progObj
+      ? activeDepts.filter((d) => String(d.programId) === String(progObj.id) || String(d.id) === String(progObj.departmentId))
+      : activeDepts;
+    const list = filteredDepts.length ? filteredDepts : activeDepts;
+    populateSelect(departmentInput, list, "Select department...", (d) => d.id, (d) => d.name);
+    if (preserveValue && list.some((d) => String(d.id) === String(preserveValue))) {
+      departmentInput.value = String(preserveValue);
+    }
+  };
+
+  const syncClassSemesterOptions = (preserveValue = "") => {
+    if (!semesterInput) return;
+    const selectedProgName = programmeInput?.value || "";
+    const progObj = programs.find((p) => p.name === selectedProgName || String(p.id) === String(selectedProgName));
+    const selectedDeptId = departmentInput?.value || "";
+    const activeSems = semesters.filter((s) => String(s.status).toLowerCase() !== "inactive");
+    let filtered = activeSems;
+    if (progObj && selectedDeptId) {
+      filtered = activeSems.filter(
+        (s) => String(s.programId) === String(progObj.id) && String(s.departmentId) === String(selectedDeptId)
+      );
+    } else if (progObj) {
+      filtered = activeSems.filter((s) => String(s.programId) === String(progObj.id));
+    }
+    const list = filtered.length ? filtered : activeSems;
+    populateSelect(
+      semesterInput,
+      list,
+      "Select semester...",
+      (s) => s.id,
+      (s) => (s.academicYear ? `${s.name} (${s.academicYear})` : s.name)
+    );
+    if (preserveValue && list.some((s) => String(s.id) === String(preserveValue))) {
+      semesterInput.value = String(preserveValue);
+    }
+  };
+
+  const getSelectedAssignTeacher = () => teachers.find((t) => String(t.id) === String(assignTeacherSelect?.value || ""));
+
+  const matchesTeacherDept = (deptId, deptName, teacher) => {
+    if (!teacher || (!teacher.departmentId && !teacher.department)) return true;
+    if (teacher.departmentId && deptId) return String(deptId) === String(teacher.departmentId);
+    if (teacher.department && deptName) {
+      return String(deptName).trim().toLowerCase() === String(teacher.department).trim().toLowerCase();
+    }
+    return false;
+  };
+
+  const syncAssignSubjectOptions = () => {
+    if (!assignSubjectSelect) return;
+    const teacher = getSelectedAssignTeacher();
+    const selectedClass = classes.find((c) => String(c.id) === String(assignClassSelect?.value || ""));
+    const activeSubjects = subjects.filter((s) => String(s.status).toLowerCase() !== "inactive");
+    const deptSubjects = activeSubjects.filter((s) => matchesTeacherDept(s.departmentId, s.departmentName, teacher));
+    let filtered = deptSubjects;
+    if (selectedClass) {
+      const byTerm = deptSubjects.filter((s) => String(s.termId) === String(selectedClass.termId));
+      const byProgram = deptSubjects.filter((s) => String(s.programId) === String(selectedClass.programId));
+      filtered = byTerm.length ? byTerm : (byProgram.length ? byProgram : deptSubjects);
+    }
+    const placeholder = filtered.length ? "Select subject..." : "No matching subjects for this teacher/class";
+    populateSelect(assignSubjectSelect, filtered, placeholder, (s) => s.code, (s) => `${s.code} — ${s.name}`);
+  };
 
   const syncClassDropdown = () => {
+    const teacher = getSelectedAssignTeacher();
+    const activeClasses = classes.filter((c) => c.status === "Active");
+    const deptClasses = activeClasses.filter((c) => matchesTeacherDept(c.departmentId, c.department, teacher));
+    const placeholder = deptClasses.length ? "Select class..." : "No active classes for this teacher's department";
     populateSelect(
       assignClassSelect,
-      classes.filter((c) => c.status === "Active"),
-      "Select class/batch...",
+      deptClasses,
+      placeholder,
       (c) => c.id,
-      (c) => `${c.batch} — ${c.programme} (${c.semesterLabel || c.semester})`
+      (c) => `${c.name || c.batch}${c.section ? ` (Sec ${c.section})` : ""} — ${c.programme || ""}${c.department ? ` / ${c.department}` : ""} (${c.semesterLabel || c.semester})`
     );
+    syncAssignSubjectOptions();
   };
 
   const resetClassForm = () => {
     classForm.reset();
     classEditId.value = "";
-    classHeading.textContent = "Add Class / Batch";
+    if (sectionInput) sectionInput.value = "Section A";
+    classHeading.textContent = "Add Class";
     cancelClassBtn.classList.add("d-none");
     clearFieldErrors(classForm);
+    syncClassDepartmentOptions();
+    syncClassSemesterOptions();
   };
 
   const renderClasses = () => {
     const columns = [
-      { key: "batch", label: "Batch" },
+      { key: "name", label: "Class Name", render: (row) => row.name || row.batch || "—" },
       { key: "programme", label: "Programme" },
+      { key: "department", label: "Department", render: (row) => row.department || "—" },
       { key: "semesterLabel", label: "Semester" },
+      { key: "section", label: "Section", render: (row) => row.section || "A" },
+      { key: "batch", label: "Batch Year" },
+      {
+        key: "studentCount",
+        label: "Students",
+        render: (row) => `${row.studentCount ?? 0} / ${row.capacity ?? "—"}`
+      },
       { key: "capacity", label: "Capacity" },
       {
         key: "status",
@@ -1142,16 +1298,35 @@ async function initClassesAndAssignments() {
         label: "Actions",
         render: (row) => createActionButtons([
           {
+            label: "View Students",
+            variant: "outline-info",
+            onClick: () => {
+              if (classStudentsSearch) classStudentsSearch.value = "";
+              syncClassStudentsSelectOptions(String(row.id));
+              if (classStudentsSelect) classStudentsSelect.value = String(row.id);
+              if (classStudentsTabBtn && window.bootstrap?.Tab) {
+                window.bootstrap.Tab.getOrCreateInstance(classStudentsTabBtn).show();
+              }
+              loadClassStudents(row.id);
+            }
+          },
+          {
             label: "Edit",
             variant: "outline-primary",
             onClick: () => {
               const matchedProg = programs.find((p) => p.name === row.programme || String(p.id) === String(row.programId));
               classEditId.value = row.id;
+              if (classNameInput) classNameInput.value = row.name || row.batch || "";
               programmeInput.value = matchedProg ? matchedProg.name : (row.programme || "");
-              semesterInput.value = row.semester;
+              syncClassDepartmentOptions(row.departmentId || "");
+              syncClassSemesterOptions(row.termId ?? row.semester ?? "");
+              if (sectionInput) {
+                const secRaw = String(row.section || "A").trim();
+                sectionInput.value = secRaw.toLowerCase().startsWith("section ") ? secRaw : `Section ${secRaw}`;
+              }
               batchInput.value = row.batch;
               capacityInput.value = String(row.capacity);
-              classHeading.textContent = `Edit Class (${row.batch})`;
+              classHeading.textContent = `Edit Class (${row.name || row.batch})`;
               cancelClassBtn.classList.remove("d-none");
               clearFieldErrors(classForm);
             }
@@ -1189,7 +1364,7 @@ async function initClassesAndAssignments() {
         columns,
         rows: classes,
         pageSize: 8,
-        searchPlaceholder: "Search programme, batch, or semester...",
+        searchPlaceholder: "Search class name, programme, batch year, or semester...",
         emptyMessage: "No classes configured."
       });
     } else {
@@ -1201,7 +1376,7 @@ async function initClassesAndAssignments() {
     if (!assignTableHost) return;
     const columns = [
       { key: "teacherName", label: "Teacher" },
-      { key: "classId", label: "Class / Batch" },
+      { key: "className", label: "Class", render: (row) => row.className || row.classId },
       { key: "subjectCode", label: "Subject Code" },
       { key: "subjectName", label: "Subject" },
       {
@@ -1253,12 +1428,55 @@ async function initClassesAndAssignments() {
     }
   };
 
+  const loadClassStudents = async (classId) => {
+    if (!classStudentsTableHost) return;
+    if (!classId) {
+      if (classStudentsSummary) {
+        classStudentsSummary.textContent = "Select a class to view enrolled student count and details.";
+      }
+      renderEmptyState(classStudentsTableHost, "Select a class to view its students.");
+      classStudentsTable = null;
+      return;
+    }
+    renderLoadingState(classStudentsTableHost, 4);
+    try {
+      const data = await getAdminClassStudents(classId);
+      const clsInfo = data.classInfo || classes.find((c) => String(c.id) === String(classId)) || {};
+      const items = data.items || [];
+      if (classStudentsSummary) {
+        const meta = [clsInfo.name || clsInfo.batch, clsInfo.programme, clsInfo.department, clsInfo.semesterLabel].filter(Boolean).join(" • ");
+        classStudentsSummary.textContent = `${meta} — ${items.length} Student${items.length === 1 ? "" : "s"}`;
+      }
+      const columns = [
+        { key: "rollNumber", label: "Roll No" },
+        { key: "name", label: "Full Name" },
+        { key: "email", label: "Email" },
+        { key: "phone", label: "Phone", render: (row) => row.phone || "—" },
+        { key: "qrStatus", label: "QR", render: (row) => row.qrStatus || "—" },
+        { key: "status", label: "Status", render: (row) => createRecordStatusBadge(row.status) }
+      ];
+      classStudentsTable = createDataTable({
+        container: classStudentsTableHost,
+        columns,
+        rows: items,
+        pageSize: 10,
+        searchPlaceholder: "Search student by name, roll no, or email...",
+        emptyMessage: "No students enrolled in this class."
+      });
+    } catch (err) {
+      handleApiError(err, { title: "Unable to Load Class Students" });
+      renderErrorState(classStudentsTableHost, err.message, () => loadClassStudents(classId));
+      classStudentsTable = null;
+    }
+  };
+
   const load = async () => {
     if (!classesTable) renderLoadingState(classesTableHost, 4);
     if (!assignTable) renderLoadingState(assignTableHost, 4);
     try {
       const data = await getAdminClassesAndAssignments();
       classes = (data.classes || []).map((c) => ({ ...c }));
+      departments = (data.departments || []).map((d) => ({ ...d }));
       programs = (data.programs || []).map((p) => ({ ...p }));
       semesters = data.semesters || [];
       teachers = data.teachers || [];
@@ -1270,7 +1488,8 @@ async function initClassesAndAssignments() {
         ? activePrograms.map((p) => p.name)
         : [...new Set(classes.map((c) => c.programme).filter(Boolean))];
       populateSelect(programmeInput, progNames, "Select course / programme...", (name) => name, (name) => name);
-      populateSelect(semesterInput, semesters.filter((s) => String(s.status).toLowerCase() !== "inactive"), "Select semester...", (s) => s.id, (s) => s.name);
+      syncClassDepartmentOptions();
+      syncClassSemesterOptions();
       populateSelect(
         assignTeacherSelect,
         teachers.filter((t) => String(t.status).toLowerCase() === "active"),
@@ -1278,8 +1497,25 @@ async function initClassesAndAssignments() {
         (t) => t.id,
         (t) => `${t.name} (${t.department || "General"})`
       );
-      populateSelect(assignSubjectSelect, subjects.filter((s) => String(s.status).toLowerCase() !== "inactive"), "Select subject...", (s) => s.code, (s) => `${s.code} — ${s.name}`);
       syncClassDropdown();
+      const formatClassStudentLabel = (c) => `${c.name || c.batch} (${c.studentCount ?? 0} students) — ${c.programme || ""}${c.department ? ` / ${c.department}` : ""} (${c.semesterLabel || c.semester})`;
+      syncClassStudentsSelectOptions = (preserveId = "") => {
+        const q = (classStudentsSearch?.value || "").trim().toLowerCase();
+        const prev = preserveId || classStudentsSelect?.value || "";
+        const filtered = q
+          ? classes.filter((c) => formatClassStudentLabel(c).toLowerCase().includes(q))
+          : classes;
+        populateSelect(classStudentsSelect, filtered, filtered.length ? "Select a class..." : "No matching classes", (c) => c.id, formatClassStudentLabel);
+        if (prev && filtered.some((c) => String(c.id) === String(prev))) {
+          classStudentsSelect.value = String(prev);
+        } else if (q && filtered.length === 1) {
+          classStudentsSelect.value = String(filtered[0].id);
+        }
+      };
+      syncClassStudentsSelectOptions(classes[0] ? String(classes[0].id) : "");
+      if (classStudentsTableHost) {
+        loadClassStudents(classStudentsSelect?.value || "");
+      }
       renderClasses();
       renderAssignments();
     } catch (err) {
@@ -1290,6 +1526,21 @@ async function initClassesAndAssignments() {
       assignTable = null;
     }
   };
+
+  programmeInput?.addEventListener("change", () => {
+    syncClassDepartmentOptions();
+    syncClassSemesterOptions();
+  });
+  departmentInput?.addEventListener("change", () => {
+    syncClassSemesterOptions();
+  });
+  assignTeacherSelect?.addEventListener("change", syncClassDropdown);
+  assignClassSelect?.addEventListener("change", syncAssignSubjectOptions);
+  classStudentsSearch?.addEventListener("input", () => {
+    syncClassStudentsSelectOptions();
+    if (classStudentsSelect?.value) loadClassStudents(classStudentsSelect.value);
+  });
+  classStudentsSelect?.addEventListener("change", () => loadClassStudents(classStudentsSelect.value));
 
   cancelClassBtn?.addEventListener("click", resetClassForm);
 
@@ -1302,12 +1553,20 @@ async function initClassesAndAssignments() {
       return;
     }
 
+    const className = classNameInput.value.trim();
     const batch = batchInput.value.trim();
-    const dupBatch = classes.some(
-      (c) => String(c.id) !== String(classEditId.value) && String(c.batch || "").toLowerCase() === batch.toLowerCase()
+    const programme = programmeInput.value.trim();
+    const semesterVal = String(semesterInput.value);
+    const rawSection = (sectionInput?.value || "Section A").trim();
+    const sectionVal = rawSection.replace(/^Section\s+/i, "").trim() || "A";
+    const dupClass = classes.some(
+      (c) => String(c.id) !== String(classEditId.value)
+        && String(c.semester ?? c.termId ?? "") === semesterVal
+        && String(c.name || "").toLowerCase() === className.toLowerCase()
+        && String(c.section || "A").replace(/^Section\s+/i, "").trim().toLowerCase() === sectionVal.toLowerCase()
     );
-    if (dupBatch) {
-      showFieldError(batchInput, "A class with this batch code already exists.");
+    if (dupClass) {
+      showFieldError(classNameInput, "A class with this name and section already exists in the selected semester.");
       notifyInvalidForm(classForm);
       return;
     }
@@ -1315,14 +1574,17 @@ async function initClassesAndAssignments() {
     setFormPending(saveClassBtn, true, "Saving...");
     try {
       const semObj = semesters.find((s) => String(s.id) === String(semesterInput.value));
-      const progObj = programs.find((p) => p.name === programmeInput.value || String(p.id) === String(programmeInput.value));
+      const progObj = programs.find((p) => p.name === programme || String(p.id) === String(programmeInput.value));
+      const deptIdVal = departmentInput?.value || progObj?.departmentId || undefined;
       const payload = {
-        programme: programmeInput.value.trim(),
+        name: className,
+        programme,
         programId: progObj ? progObj.id : undefined,
-        departmentId: progObj?.departmentId || undefined,
+        departmentId: deptIdVal,
         semester: semesterInput.value,
         termId: semesterInput.value,
         semesterLabel: semObj ? semObj.name : semesterInput.value,
+        section: sectionVal,
         batch,
         capacity: Number(capacityInput.value)
       };
@@ -1331,7 +1593,7 @@ async function initClassesAndAssignments() {
       const saved = res?.item || { id: classEditId.value || payload.batch, status: "Active", ...payload };
 
       if (classEditId.value) {
-        const idx = classes.findIndex((c) => c.id === classEditId.value);
+        const idx = classes.findIndex((c) => String(c.id) === String(classEditId.value));
         if (idx >= 0) classes[idx] = { ...classes[idx], ...saved };
         showToast({ title: "Class Updated", message: `Batch ${payload.batch} updated.`, type: "success" });
       } else {
@@ -1350,15 +1612,18 @@ async function initClassesAndAssignments() {
 
   assignForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!validateRequiredFields(assignForm)) return;
+    if (!validateRequiredFields(assignForm)) {
+      notifyInvalidForm(assignForm);
+      return;
+    }
 
-    const teacher = teachers.find((t) => t.id === assignTeacherSelect.value);
+    const teacher = teachers.find((t) => String(t.id) === String(assignTeacherSelect.value));
     const subject = subjects.find((s) => s.code === assignSubjectSelect.value);
     const classId = assignClassSelect.value;
     if (!teacher || !subject) return;
 
     const duplicate = assignments.some(
-      (a) => a.teacherId === teacher.id && a.classId === classId && a.subjectCode === subject.code
+      (a) => String(a.teacherId) === String(teacher.id) && String(a.classId) === String(classId) && a.subjectCode === subject.code
     );
     if (duplicate) {
       showToast({ message: "This teacher-class-subject assignment already exists.", type: "warning" });
@@ -1371,12 +1636,14 @@ async function initClassesAndAssignments() {
         teacherId: teacher.id,
         teacherName: teacher.name,
         classId,
+        subjectId: subject.id,
         subjectCode: subject.code,
         subjectName: subject.name
       };
       const res = await createAdminAssignment(payload);
       assignments.unshift(res?.item || { id: `ASN-${Date.now()}`, status: "Active", ...payload });
       assignForm.reset();
+      syncClassDropdown();
       clearFieldErrors(assignForm);
       renderAssignments();
       showToast({
@@ -2225,6 +2492,7 @@ async function initTimetable() {
   const startInput = document.getElementById("ttStartTimeInput");
   const endInput = document.getElementById("ttEndTimeInput");
   const roomInput = document.getElementById("ttRoomInput");
+  const filterClassSearch = document.getElementById("ttFilterClassSearch");
   const filterClass = document.getElementById("ttFilterClass");
   const filterDay = document.getElementById("ttFilterDay");
   const heading = document.getElementById("timetableFormHeading");
@@ -2236,8 +2504,10 @@ async function initTimetable() {
   let subjects = [];
   let teachers = [];
   let table = null;
+  const ttClassIdByLabel = new Map();
+  const ttClassLabelById = new Map();
 
-  const teacherNameOf = (id) => teachers.find((t) => t.id === id)?.name || id;
+  const teacherNameOf = (id) => teachers.find((t) => String(t.id) === String(id))?.name || id;
   const subjectLabelOf = (code) => {
     const subj = subjects.find((s) => s.code === code);
     return subj ? `${subj.code} — ${subj.name}` : code;
@@ -2252,7 +2522,12 @@ async function initTimetable() {
   };
 
   const getFilteredSlots = () => slots.filter((s) => {
-    if (filterClass?.value && s.classId !== filterClass.value) return false;
+    const searchQ = (filterClassSearch?.value || "").trim().toLowerCase();
+    if (searchQ) {
+      const label = (ttClassLabelById.get(String(s.classId)) || s.className || "").toLowerCase();
+      if (!label.includes(searchQ)) return false;
+    }
+    if (filterClass?.value && String(s.classId) !== String(filterClass.value)) return false;
     if (filterDay?.value && s.day !== filterDay.value) return false;
     return true;
   }).map((s) => ({
@@ -2267,7 +2542,7 @@ async function initTimetable() {
     const columns = [
       { key: "day", label: "Day" },
       { key: "timeRange", label: "Time" },
-      { key: "classId", label: "Batch" },
+      { key: "className", label: "Class", render: (row) => row.className || row.classId },
       { key: "subjectLabel", label: "Subject" },
       { key: "teacherName", label: "Teacher" },
       { key: "room", label: "Room" },
@@ -2341,10 +2616,50 @@ async function initTimetable() {
       subjects = data.subjects || [];
       teachers = data.teachers || [];
 
-      populateSelect(classSelect, classes, "Select class...", (c) => c.id, (c) => `${c.batch} — ${c.programme}`);
-      populateSelect(filterClass, classes, "All Classes", (c) => c.id, (c) => c.batch);
+      populateSelect(
+        classSelect,
+        classes,
+        "Select class...",
+        (c) => c.id,
+        (c) => `${c.name || c.batch} — ${c.programme || ""}${c.department ? ` / ${c.department}` : ""} (${c.semesterLabel || c.semester})`
+      );
+      ttClassIdByLabel.clear();
+      ttClassLabelById.clear();
+      classes.forEach((c) => {
+        const label = `${c.name || c.batch}${c.department ? ` — ${c.programme || ""} / ${c.department}` : ""} (${c.semesterLabel || c.semester})`;
+        ttClassIdByLabel.set(label, String(c.id));
+        ttClassLabelById.set(String(c.id), label);
+      });
+      const syncTtFilterClassSelect = () => {
+        const q = (filterClassSearch?.value || "").trim().toLowerCase();
+        const prev = filterClass?.value || "";
+        const list = q
+          ? classes.filter((c) => (ttClassLabelById.get(String(c.id)) || "").toLowerCase().includes(q))
+          : classes;
+        populateSelect(
+          filterClass,
+          list,
+          "All Classes",
+          (c) => c.id,
+          (c) => `${c.name || c.batch}${c.department ? ` — ${c.department}` : ""}`
+        );
+        if (prev && list.some((c) => String(c.id) === String(prev))) {
+          filterClass.value = prev;
+        }
+      };
+      syncTtFilterClassSelect();
+      filterClassSearch?.addEventListener("input", () => {
+        syncTtFilterClassSelect();
+        renderTable();
+      });
       populateSelect(subjectSelect, subjects, "Select subject...", (s) => s.code, (s) => `${s.code} — ${s.name}`);
-      populateSelect(teacherSelect, teachers.filter((t) => t.status === "Active"), "Select teacher...", (t) => t.id, (t) => t.name);
+      populateSelect(
+        teacherSelect,
+        teachers.filter((t) => String(t.status).toLowerCase() === "active"),
+        "Select teacher...",
+        (t) => t.id,
+        (t) => `${t.name} (${t.department || "General"})`
+      );
       renderTable();
     } catch (err) {
       handleApiError(err, { title: "Unable to Load Timetable" });
@@ -2365,14 +2680,14 @@ async function initTimetable() {
 
     const overlap = slots.find(
       (s) =>
-        s.id !== editIdInput.value &&
+        String(s.id) !== String(editIdInput.value) &&
         s.day === daySelect.value &&
         s.startTime < endInput.value &&
         startInput.value < s.endTime &&
-        (s.classId === classSelect.value || s.teacherId === teacherSelect.value)
+        (String(s.classId) === String(classSelect.value) || String(s.teacherId) === String(teacherSelect.value))
     );
     if (overlap) {
-      const reason = overlap.classId === classSelect.value
+      const reason = String(overlap.classId) === String(classSelect.value)
         ? `Class ${classSelect.value} already has a scheduled period (${overlap.startTime} - ${overlap.endTime}) on ${daySelect.value}.`
         : `${teacherNameOf(teacherSelect.value)} is already assigned (${overlap.startTime} - ${overlap.endTime}) on ${daySelect.value}.`;
       showFieldError(startInput, reason);

@@ -227,7 +227,27 @@ def teacher_export_route():
 @admin_reports_bp.get("/reports/overview")
 @require_admin
 def admin_overview_route():
-    return jsonify(get_admin_overview_analytics(request.args)), 200
+    from app.models.security import AuditLog
+
+    data = get_admin_overview_analytics(request.args)
+    breakdown = data.get("classBreakdown") or []
+    data["overviewBreakdown"] = {
+        "present": sum(int(r.get("present") or 0) for r in breakdown),
+        "absent": sum(int(r.get("absent") or 0) for r in breakdown),
+        "notMarked": sum(int(r.get("notMarked") or 0) for r in breakdown),
+    }
+    logs = AuditLog.query.order_by(AuditLog.id.desc()).limit(10).all()
+    data["recentActivity"] = [
+        {
+            "title": log.action.replace(".", " ").title(),
+            "timestamp": log.occurred_at.strftime("%Y-%m-%d %H:%M") if log.occurred_at else "",
+            "status": "cancelled" if "holiday" in log.action or "deactivat" in log.action else "present",
+            "badgeLabel": log.entity_type.replace("_", " ").title(),
+        }
+        for log in logs
+    ]
+    data["user"] = {"name": current_user.full_name, "title": "Super Admin"}
+    return jsonify(data), 200
 
 
 @admin_reports_bp.get("/reports")

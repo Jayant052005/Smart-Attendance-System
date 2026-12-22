@@ -11,6 +11,7 @@ from app.models.academic import AcademicClass, AcademicTerm, Subject
 from app.models.enrollment import TeacherAssignment
 from app.models.profiles import Teacher
 from app.models.timetable import Holiday, TimetableEntry, TimetableException
+from app.models.user import User
 from app.security.audit import record_audit_log
 
 DAY_MAP = {
@@ -106,10 +107,18 @@ def _dates_overlap(a_start: date, a_end: date | None, b_start: date, b_end: date
     return True
 
 
-def serialize_timetable_entry(entry: TimetableEntry) -> dict:
-    cls = db.session.get(AcademicClass, entry.class_id)
-    subj = db.session.get(Subject, entry.subject_id)
-    teacher = db.session.get(Teacher, entry.teacher_id)
+def serialize_timetable_entry(
+    entry: TimetableEntry,
+    *,
+    class_map: dict[int, AcademicClass] | None = None,
+    subj_map: dict[int, Subject] | None = None,
+    teacher_map: dict[int, Teacher] | None = None,
+    user_map: dict[int, User] | None = None,
+) -> dict:
+    cls = class_map.get(entry.class_id) if class_map is not None else db.session.get(AcademicClass, entry.class_id)
+    subj = subj_map.get(entry.subject_id) if subj_map is not None else db.session.get(Subject, entry.subject_id)
+    teacher = teacher_map.get(entry.teacher_id) if teacher_map is not None else db.session.get(Teacher, entry.teacher_id)
+    teacher_user = (user_map.get(teacher.user_id) if user_map is not None else teacher.user) if teacher else None
     return {
         "id": entry.id,
         "classId": entry.class_id,
@@ -118,7 +127,7 @@ def serialize_timetable_entry(entry: TimetableEntry) -> dict:
         "subjectCode": subj.code if subj else None,
         "subjectName": subj.name if subj else None,
         "teacherId": entry.teacher_id,
-        "teacherName": teacher.user.full_name if teacher else None,
+        "teacherName": teacher_user.full_name if teacher_user else None,
         "termId": entry.term_id,
         "dayOfWeek": entry.day_of_week,
         "day": DAY_NAMES.get(entry.day_of_week),
@@ -217,7 +226,26 @@ def list_timetable_entries(filters: Mapping[str, Any]) -> list[dict]:
         query = query.filter(TimetableEntry.day_of_week == _parse_day(day))
 
     rows = query.order_by(TimetableEntry.day_of_week.asc(), TimetableEntry.starts_at.asc()).all()
-    return [serialize_timetable_entry(r) for r in rows]
+    if not rows:
+        return []
+    c_ids = {r.class_id for r in rows}
+    s_ids = {r.subject_id for r in rows}
+    t_ids = {r.teacher_id for r in rows}
+    class_map = {c.id: c for c in AcademicClass.query.filter(AcademicClass.id.in_(c_ids)).all()}
+    subj_map = {s.id: s for s in Subject.query.filter(Subject.id.in_(s_ids)).all()}
+    teacher_map = {t.id: t for t in Teacher.query.filter(Teacher.id.in_(t_ids)).all()}
+    u_ids = {t.user_id for t in teacher_map.values()}
+    user_map = {u.id: u for u in User.query.filter(User.id.in_(u_ids)).all()} if u_ids else {}
+    return [
+        serialize_timetable_entry(
+            r,
+            class_map=class_map,
+            subj_map=subj_map,
+            teacher_map=teacher_map,
+            user_map=user_map,
+        )
+        for r in rows
+    ]
 
 
 def save_timetable_entry(entry_id: int | None, payload: dict, actor_user_id: int) -> dict:
