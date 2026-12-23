@@ -13,7 +13,9 @@ class Department(BaseModel):
 
     id = db.Column(PK_TYPE, primary_key=True, autoincrement=True)
     program_id = db.Column(
-        db.BigInteger, db.ForeignKey("programs.id", ondelete="RESTRICT"), nullable=True
+        db.BigInteger,
+        db.ForeignKey("programs.id", ondelete="RESTRICT", use_alter=True, name="fk_departments_program"),
+        nullable=True,
     )
     name = db.Column(db.String(120), nullable=False, unique=True)
     code = db.Column(db.String(30), unique=True)

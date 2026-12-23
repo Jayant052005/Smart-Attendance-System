@@ -122,7 +122,9 @@ async function initDashboard() {
 
       if (sessionSelect) {
         const opts = assignedSessions.map((s) => {
-          const opt = createEl("option", "", `${s.period} • ${s.subjectCode} (${s.classId})`);
+          const clsLabel = s.className || s.classId;
+          const dateLabel = s.date ? `${s.date} • ` : "";
+          const opt = createEl("option", "", `${dateLabel}${s.period} • ${s.subjectCode} (${clsLabel})`);
           opt.value = s.id;
           return opt;
         });
@@ -460,7 +462,9 @@ async function initTakeAttendance() {
 
   if (sessionSelect) {
     const opts = sessions.map((s) => {
-      const opt = createEl("option", "", `${s.period} • ${s.subjectCode} (${s.classId})`);
+      const clsLabel = s.className || s.classId;
+      const dateLabel = s.date ? `${s.date} • ` : "";
+      const opt = createEl("option", "", `${dateLabel}${s.period} • ${s.subjectCode} (${clsLabel})`);
       opt.value = s.id;
       return opt;
     });

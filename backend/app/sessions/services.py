@@ -824,7 +824,8 @@ def get_teacher_sessions_payload(filters: Mapping[str, Any]) -> dict[str, Any]:
     from app.attendance.services import get_session_roster
 
     teacher = get_authenticated_teacher()
-    target_date = _parse_date(filters.get("date"), "date") or _today_ist()
+    today = _today_ist()
+    target_date = _parse_date(filters.get("date"), "date") or today
     if not any(filters.get(k) for k in ("startDate", "dateFrom", "endDate", "dateTo")):
         try:
             generate_sessions(
@@ -834,6 +835,14 @@ def get_teacher_sessions_payload(filters: Mapping[str, Any]) -> dict[str, Any]:
         except ApiError:
             pass
     items = list_sessions(filters, actor_teacher=teacher)
+    today_iso = today.isoformat()
+    items.sort(
+        key=lambda s: (
+            0 if s.get("date") == today_iso else (1 if (s.get("date") or "") > today_iso else 2),
+            s.get("date") or "",
+            s.get("period") or "",
+        )
+    )
     rosters: dict[str, list[dict[str, Any]]] = {}
     corrections: list[dict[str, Any]] = []
     for sess in items:
