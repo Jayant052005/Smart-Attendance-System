@@ -2,6 +2,7 @@
 
 import base64
 from datetime import datetime, timezone
+from functools import lru_cache
 import hashlib
 import hmac
 from io import BytesIO
@@ -57,8 +58,9 @@ def derive_qr_credential(student_id: int, qr_id: int, issued_at: datetime) -> st
     return f"SCQR.{token}"
 
 
+@lru_cache(maxsize=256)
 def render_qr_data_uri(raw_credential: str) -> str:
-    """Renders a PNG QR code as a base64 data URI."""
+    """Renders a PNG QR code as a base64 data URI (cached per credential)."""
     qr = qrcode.QRCode(
         version=None,
         error_correction=ERROR_CORRECT_M,
