@@ -14,7 +14,7 @@ const defaultApiBaseUrl =
 
 export const APP_CONFIG = {
   apiBaseUrl: runtimeOverride.apiBaseUrl || defaultApiBaseUrl,
-  requestTimeoutMs: Number(runtimeOverride.requestTimeoutMs) || 10000,
+  requestTimeoutMs: Number(runtimeOverride.requestTimeoutMs) || 25000,
   timezone: runtimeOverride.timezone || "Asia/Kolkata",
   institutionName: runtimeOverride.institutionName || "Smart College",
   useMockData:

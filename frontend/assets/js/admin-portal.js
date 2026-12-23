@@ -778,6 +778,24 @@ async function initStudents() {
     resetForm();
     nameInput.focus();
   });
+  programSelect?.addEventListener("change", () => {
+    syncTtDepartments();
+    syncTtClasses();
+    syncTtSubjectsAndTeachers();
+  });
+  departmentSelect?.addEventListener("change", () => {
+    syncTtClasses();
+    syncTtSubjectsAndTeachers();
+  });
+  classSelect?.addEventListener("change", () => syncTtSubjectsAndTeachers());
+  subjectSelect?.addEventListener("change", () => {
+    const selectedClass = classes.find((c) => String(c.id) === String(classSelect?.value || ""));
+    if (!selectedClass || !subjectSelect.value || !teacherSelect) return;
+    const matchedAsn = assignments.find(
+      (a) => String(a.classId) === String(selectedClass.id) && a.subjectCode === subjectSelect.value
+    );
+    if (matchedAsn) teacherSelect.value = String(matchedAsn.teacherId);
+  });
   cancelBtn?.addEventListener("click", resetForm);
 
   form.addEventListener("submit", async (e) => {
@@ -1074,6 +1092,24 @@ async function initTeachers() {
   resetBtn?.addEventListener("click", () => {
     resetForm();
     codeInput.focus();
+  });
+  programSelect?.addEventListener("change", () => {
+    syncTtDepartments();
+    syncTtClasses();
+    syncTtSubjectsAndTeachers();
+  });
+  departmentSelect?.addEventListener("change", () => {
+    syncTtClasses();
+    syncTtSubjectsAndTeachers();
+  });
+  classSelect?.addEventListener("change", () => syncTtSubjectsAndTeachers());
+  subjectSelect?.addEventListener("change", () => {
+    const selectedClass = classes.find((c) => String(c.id) === String(classSelect?.value || ""));
+    if (!selectedClass || !subjectSelect.value || !teacherSelect) return;
+    const matchedAsn = assignments.find(
+      (a) => String(a.classId) === String(selectedClass.id) && a.subjectCode === subjectSelect.value
+    );
+    if (matchedAsn) teacherSelect.value = String(matchedAsn.teacherId);
   });
   cancelBtn?.addEventListener("click", resetForm);
 
@@ -2485,6 +2521,8 @@ async function initTimetable() {
   if (!form || !tableHost) return;
 
   const editIdInput = document.getElementById("ttEditId");
+  const programSelect = document.getElementById("ttProgramSelect");
+  const departmentSelect = document.getElementById("ttDepartmentSelect");
   const classSelect = document.getElementById("ttClassSelect");
   const subjectSelect = document.getElementById("ttSubjectSelect");
   const teacherSelect = document.getElementById("ttTeacherSelect");
@@ -2500,12 +2538,122 @@ async function initTimetable() {
   const saveBtn = document.getElementById("saveTtBtn");
 
   let slots = [];
+  let programs = [];
+  let departments = [];
   let classes = [];
   let subjects = [];
   let teachers = [];
+  let assignments = [];
   let table = null;
   const ttClassIdByLabel = new Map();
   const ttClassLabelById = new Map();
+
+  const syncTtDepartments = (preserve = "") => {
+    if (!departmentSelect) return;
+    const progId = programSelect?.value || "";
+    const activeDepts = departments.filter((d) => String(d.status).toLowerCase() !== "inactive");
+    const filtered = progId
+      ? activeDepts.filter((d) => String(d.programId) === String(progId))
+      : activeDepts;
+    populateSelect(departmentSelect, filtered, "All Departments", (d) => d.id, (d) => d.name);
+    if (preserve && filtered.some((d) => String(d.id) === String(preserve))) {
+      departmentSelect.value = String(preserve);
+    }
+  };
+
+  const syncTtClasses = (preserve = "") => {
+    if (!classSelect) return;
+    const progId = programSelect?.value || "";
+    const deptId = departmentSelect?.value || "";
+    let filtered = classes.filter((c) => String(c.status).toLowerCase() !== "inactive");
+    if (progId) filtered = filtered.filter((c) => String(c.programId) === String(progId));
+    if (deptId) filtered = filtered.filter((c) => String(c.departmentId) === String(deptId));
+    populateSelect(
+      classSelect,
+      filtered,
+      filtered.length ? "Select class..." : "No matching classes",
+      (c) => c.id,
+      (c) => `${c.name || c.batch} — ${c.programme || ""}${c.department ? ` / ${c.department}` : ""} (${c.semesterLabel || c.semester})`
+    );
+    if (preserve && filtered.some((c) => String(c.id) === String(preserve))) {
+      classSelect.value = String(preserve);
+    }
+  };
+
+  const syncTtSubjectsAndTeachers = (preserveSubj = "", preserveTeacher = "") => {
+    const selectedClass = classes.find((c) => String(c.id) === String(classSelect?.value || ""));
+    const progId = selectedClass ? String(selectedClass.programId || "") : (programSelect?.value || "");
+    const deptId = selectedClass ? String(selectedClass.departmentId || "") : (departmentSelect?.value || "");
+    const deptObj = departments.find((d) => String(d.id) === deptId);
+    const deptName = selectedClass?.department || deptObj?.name || "";
+
+    const activeSubjects = subjects.filter((s) => String(s.status).toLowerCase() !== "inactive");
+    let filteredSubjects = activeSubjects;
+    if (selectedClass) {
+      const byTerm = activeSubjects.filter((s) => String(s.termId) === String(selectedClass.termId));
+      const byDept = activeSubjects.filter((s) => String(s.departmentId) === deptId);
+      const byProg = activeSubjects.filter((s) => String(s.programId) === progId);
+      filteredSubjects = byTerm.length ? byTerm : (byDept.length ? byDept : (byProg.length ? byProg : activeSubjects));
+    } else if (deptId) {
+      filteredSubjects = activeSubjects.filter((s) => String(s.departmentId) === deptId);
+    } else if (progId) {
+      filteredSubjects = activeSubjects.filter((s) => String(s.programId) === progId);
+    }
+    populateSelect(
+      subjectSelect,
+      filteredSubjects,
+      filteredSubjects.length ? "Select subject..." : "No matching subjects",
+      (s) => s.code,
+      (s) => `${s.code} — ${s.name}`
+    );
+    if (preserveSubj && filteredSubjects.some((s) => s.code === preserveSubj)) {
+      subjectSelect.value = preserveSubj;
+    }
+
+    const activeTeachers = teachers.filter((t) => String(t.status).toLowerCase() === "active");
+    let filteredTeachers = activeTeachers;
+    if (selectedClass) {
+      const assignedIds = new Set(
+        assignments
+          .filter((a) => String(a.classId) === String(selectedClass.id))
+          .map((a) => String(a.teacherId))
+      );
+      const byDeptOrAsn = activeTeachers.filter(
+        (t) => assignedIds.has(String(t.id))
+          || (deptId && String(t.departmentId) === deptId)
+          || (deptName && String(t.department || "").trim().toLowerCase() === deptName.trim().toLowerCase())
+      );
+      filteredTeachers = byDeptOrAsn;
+    } else if (deptId || deptName) {
+      filteredTeachers = activeTeachers.filter(
+        (t) => (deptId && String(t.departmentId) === deptId)
+          || (deptName && String(t.department || "").trim().toLowerCase() === deptName.trim().toLowerCase())
+      );
+    } else if (progId) {
+      const progDeptIds = new Set(departments.filter((d) => String(d.programId) === progId).map((d) => String(d.id)));
+      const progDeptNames = new Set(departments.filter((d) => String(d.programId) === progId).map((d) => d.name.toLowerCase()));
+      filteredTeachers = activeTeachers.filter(
+        (t) => progDeptIds.has(String(t.departmentId)) || progDeptNames.has(String(t.department || "").trim().toLowerCase())
+      );
+    }
+    populateSelect(
+      teacherSelect,
+      filteredTeachers,
+      filteredTeachers.length ? "Select teacher..." : "No matching teachers",
+      (t) => t.id,
+      (t) => `${t.name} (${t.department || "General"})`
+    );
+    if (preserveTeacher && filteredTeachers.some((t) => String(t.id) === String(preserveTeacher))) {
+      teacherSelect.value = String(preserveTeacher);
+    } else if (selectedClass && subjectSelect?.value) {
+      const matchedAsn = assignments.find(
+        (a) => String(a.classId) === String(selectedClass.id) && a.subjectCode === subjectSelect.value
+      );
+      if (matchedAsn && filteredTeachers.some((t) => String(t.id) === String(matchedAsn.teacherId))) {
+        teacherSelect.value = String(matchedAsn.teacherId);
+      }
+    }
+  };
 
   const teacherNameOf = (id) => teachers.find((t) => String(t.id) === String(id))?.name || id;
   const subjectLabelOf = (code) => {
@@ -2519,6 +2667,9 @@ async function initTimetable() {
     heading.textContent = "Add Timetable Period";
     cancelBtn.classList.add("d-none");
     clearFieldErrors(form);
+    syncTtDepartments();
+    syncTtClasses();
+    syncTtSubjectsAndTeachers();
   };
 
   const getFilteredSlots = () => slots.filter((s) => {
@@ -2554,10 +2705,12 @@ async function initTimetable() {
             label: "Edit",
             variant: "outline-primary",
             onClick: () => {
+              const cls = classes.find((c) => String(c.id) === String(row.classId));
               editIdInput.value = row.id;
-              classSelect.value = row.classId;
-              subjectSelect.value = row.subjectCode;
-              teacherSelect.value = row.teacherId;
+              if (programSelect) programSelect.value = cls?.programId ? String(cls.programId) : "";
+              syncTtDepartments(cls?.departmentId ? String(cls.departmentId) : "");
+              syncTtClasses(String(row.classId));
+              syncTtSubjectsAndTeachers(row.subjectCode, String(row.teacherId));
               daySelect.value = row.day;
               startInput.value = row.startTime;
               endInput.value = row.endTime;
@@ -2612,17 +2765,23 @@ async function initTimetable() {
     try {
       const data = await getAdminTimetable();
       slots = (data.items || []).map((s) => ({ ...s }));
+      programs = data.programs || [];
+      departments = data.departments || [];
       classes = data.classes || [];
       subjects = data.subjects || [];
       teachers = data.teachers || [];
+      assignments = data.assignments || [];
 
       populateSelect(
-        classSelect,
-        classes,
-        "Select class...",
-        (c) => c.id,
-        (c) => `${c.name || c.batch} — ${c.programme || ""}${c.department ? ` / ${c.department}` : ""} (${c.semesterLabel || c.semester})`
+        programSelect,
+        programs.filter((p) => String(p.status).toLowerCase() !== "inactive"),
+        "All Courses / Programs",
+        (p) => p.id,
+        (p) => p.name
       );
+      syncTtDepartments();
+      syncTtClasses();
+      syncTtSubjectsAndTeachers();
       ttClassIdByLabel.clear();
       ttClassLabelById.clear();
       classes.forEach((c) => {
@@ -2652,14 +2811,6 @@ async function initTimetable() {
         syncTtFilterClassSelect();
         renderTable();
       });
-      populateSelect(subjectSelect, subjects, "Select subject...", (s) => s.code, (s) => `${s.code} — ${s.name}`);
-      populateSelect(
-        teacherSelect,
-        teachers.filter((t) => String(t.status).toLowerCase() === "active"),
-        "Select teacher...",
-        (t) => t.id,
-        (t) => `${t.name} (${t.department || "General"})`
-      );
       renderTable();
     } catch (err) {
       handleApiError(err, { title: "Unable to Load Timetable" });
@@ -2668,6 +2819,24 @@ async function initTimetable() {
     }
   };
 
+  programSelect?.addEventListener("change", () => {
+    syncTtDepartments();
+    syncTtClasses();
+    syncTtSubjectsAndTeachers();
+  });
+  departmentSelect?.addEventListener("change", () => {
+    syncTtClasses();
+    syncTtSubjectsAndTeachers();
+  });
+  classSelect?.addEventListener("change", () => syncTtSubjectsAndTeachers());
+  subjectSelect?.addEventListener("change", () => {
+    const selectedClass = classes.find((c) => String(c.id) === String(classSelect?.value || ""));
+    if (!selectedClass || !subjectSelect.value || !teacherSelect) return;
+    const matchedAsn = assignments.find(
+      (a) => String(a.classId) === String(selectedClass.id) && a.subjectCode === subjectSelect.value
+    );
+    if (matchedAsn) teacherSelect.value = String(matchedAsn.teacherId);
+  });
   cancelBtn?.addEventListener("click", resetForm);
   filterClass?.addEventListener("change", renderTable);
   filterDay?.addEventListener("change", renderTable);
@@ -2877,6 +3046,24 @@ async function initHolidays() {
     }
   });
 
+  programSelect?.addEventListener("change", () => {
+    syncTtDepartments();
+    syncTtClasses();
+    syncTtSubjectsAndTeachers();
+  });
+  departmentSelect?.addEventListener("change", () => {
+    syncTtClasses();
+    syncTtSubjectsAndTeachers();
+  });
+  classSelect?.addEventListener("change", () => syncTtSubjectsAndTeachers());
+  subjectSelect?.addEventListener("change", () => {
+    const selectedClass = classes.find((c) => String(c.id) === String(classSelect?.value || ""));
+    if (!selectedClass || !subjectSelect.value || !teacherSelect) return;
+    const matchedAsn = assignments.find(
+      (a) => String(a.classId) === String(selectedClass.id) && a.subjectCode === subjectSelect.value
+    );
+    if (matchedAsn) teacherSelect.value = String(matchedAsn.teacherId);
+  });
   cancelBtn?.addEventListener("click", resetForm);
 
   holidayForm.addEventListener("submit", async (e) => {
