@@ -15,10 +15,11 @@ const ROLE_CONFIG = {
       { id: "dashboard", label: "Dashboard", href: "dashboard.html", icon: "bi-grid-fill" },
       { id: "timetable", label: "Timetable", href: "timetable.html", icon: "bi-calendar3" },
       { id: "attendance", label: "Attendance", href: "attendance.html", icon: "bi-check2-square" },
+      { id: "qr", label: "My QR", href: "qr.html", icon: "bi-qr-code" },
       { id: "reports", label: "Reports", href: "reports.html", icon: "bi-bar-chart-line" },
       { id: "profile", label: "Profile", href: "profile.html", icon: "bi-person-circle" }
     ],
-    bottomNavIds: ["dashboard", "timetable", "reports", "profile"]
+    bottomNavIds: ["dashboard", "timetable", "qr", "reports", "profile"]
   },
   teacher: {
     label: "Teacher Portal",

@@ -144,6 +144,13 @@ export async function updateStudentProfile(payload) {
   return apiRequest("/student/profile", { method: "PUT", body: JSON.stringify(payload) });
 }
 
+export async function getStudentQr() {
+  if (APP_CONFIG.useMockData) {
+    return { status: "none", qrCode: null, issuedAt: null, devPreview: true };
+  }
+  return apiRequest("/student/me/qr", { method: "GET" });
+}
+
 /* ==========================================================================
    Teacher Portal API
    ========================================================================== */
