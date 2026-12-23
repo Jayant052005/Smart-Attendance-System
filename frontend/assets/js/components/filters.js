@@ -36,6 +36,7 @@ export function createFilterBar({
   showDateRange = true,
   showMonth = true,
   showPeriodMode = false,
+  periodOptions = null,
   courses = [],
   departments = [],
   semesters = [],
@@ -146,12 +147,15 @@ export function createFilterBar({
   if (showPeriodMode) {
     const modeSelect = document.createElement("select");
     modeSelect.className = "form-select";
-    [
-      { value: "session", label: "Session (All)" },
-      { value: "date", label: "Date-wise" },
-      { value: "weekly", label: "Weekly" },
-      { value: "monthly", label: "Monthly" }
-    ].forEach((m) => {
+    const modes = Array.isArray(periodOptions) && periodOptions.length
+      ? periodOptions
+      : [
+          { value: "session", label: "Session (All)" },
+          { value: "date", label: "Date-wise" },
+          { value: "weekly", label: "Weekly" },
+          { value: "monthly", label: "Monthly" }
+        ];
+    modes.forEach((m) => {
       const opt = document.createElement("option");
       opt.value = m.value;
       opt.textContent = m.label;
