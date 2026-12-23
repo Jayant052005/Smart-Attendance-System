@@ -141,8 +141,6 @@ def update_student_profile_route():
     old_snap = serialize_student(student, enrollment)
     if "phone" in payload:
         student.user.phone = str(payload.get("phone") or "").strip() or None
-    if "name" in payload and str(payload.get("name") or "").strip():
-        student.user.full_name = str(payload["name"]).strip()
     record_audit_log(
         actor_user_id=current_user.id,
         action="student.profile_updated",

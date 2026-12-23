@@ -361,7 +361,6 @@ async function initProfile() {
 
     try {
       const res = await updateStudentProfile({
-        email: document.getElementById("profileEmail").value.trim(),
         phone: document.getElementById("profilePhone").value.trim()
       });
       showToast({
