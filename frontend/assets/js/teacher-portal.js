@@ -264,7 +264,12 @@ async function initTimetable() {
     try {
       const data = await getTeacherTimetable();
       const weeklyTimetable = data.weeklyTimetable || {};
-      const days = Object.keys(weeklyTimetable);
+      const weekdayOrder = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+      const days = Object.keys(weeklyTimetable).sort((a, b) => {
+        const ia = weekdayOrder.indexOf(a);
+        const ib = weekdayOrder.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
       if (!days.length) {
         renderEmptyState(listHost, "No assigned timetable available.", "bi-calendar-x");
         return;
