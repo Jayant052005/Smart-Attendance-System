@@ -122,7 +122,9 @@ async function initDashboard() {
 
       if (sessionSelect) {
         const opts = assignedSessions.map((s) => {
-          const opt = createEl("option", "", `${s.period} • ${s.subjectCode} (${s.classId})`);
+          const clsLabel = s.className || s.classId;
+          const dateLabel = s.date ? `${s.date} • ` : "";
+          const opt = createEl("option", "", `${dateLabel}${s.period} • ${s.subjectCode} (${clsLabel})`);
           opt.value = s.id;
           return opt;
         });
@@ -409,9 +411,11 @@ async function initTakeAttendance() {
   const qrOverlayTitle = document.getElementById("qrOverlayTitle");
   const qrOverlayMessage = document.getElementById("qrOverlayMessage");
   const startCameraBtn = document.getElementById("startCameraBtn");
+  const captureScanBtn = document.getElementById("captureScanBtn");
   const stopCameraBtn = document.getElementById("stopCameraBtn");
   const qrScanFeedback = document.getElementById("qrScanFeedback");
   const qrTokenForm = document.getElementById("qrTokenForm");
+  const qrSampleTokenGroup = document.getElementById("qrSampleTokenGroup");
   const qrSampleTokenSelect = document.getElementById("qrSampleTokenSelect");
   const qrTokenInput = document.getElementById("qrTokenInput");
 
@@ -458,7 +462,9 @@ async function initTakeAttendance() {
 
   if (sessionSelect) {
     const opts = sessions.map((s) => {
-      const opt = createEl("option", "", `${s.period} • ${s.subjectCode} (${s.classId})`);
+      const clsLabel = s.className || s.classId;
+      const dateLabel = s.date ? `${s.date} • ` : "";
+      const opt = createEl("option", "", `${dateLabel}${s.period} • ${s.subjectCode} (${clsLabel})`);
       opt.value = s.id;
       return opt;
     });
@@ -492,6 +498,7 @@ async function initTakeAttendance() {
     qrReticle?.classList.add("d-none");
     qrOverlay?.classList.remove("d-none");
     startCameraBtn?.classList.remove("d-none");
+    captureScanBtn?.classList.add("d-none");
     stopCameraBtn?.classList.add("d-none");
 
     if (resetOverlay) {
@@ -631,6 +638,9 @@ async function initTakeAttendance() {
         }
       });
       qrSampleTokenSelect.replaceChildren(...opts);
+      if (qrSampleTokenGroup) {
+        qrSampleTokenGroup.classList.toggle("d-none", opts.length <= 1);
+      }
     }
 
     if (correctionStudentSelect) {
@@ -817,33 +827,71 @@ async function initTakeAttendance() {
     showToast({ title: "QR Match", message: `${match.rollNumber} — ${match.name} marked Present.`, type: "success" });
   };
 
+  const qrScanCanvas = document.createElement("canvas");
+  const qrScanCtx = qrScanCanvas.getContext("2d", { willReadFrequently: true });
+  const barcodeDetector = typeof window.BarcodeDetector === "function"
+    ? new window.BarcodeDetector({ formats: ["qr_code"] })
+    : null;
+
+  const decodeQrFrame = async () => {
+    if (!activeStream || !qrVideo || qrVideo.readyState < 2 || !qrVideo.videoWidth || !qrVideo.videoHeight) {
+      return "";
+    }
+    if (barcodeDetector) {
+      try {
+        const codes = await barcodeDetector.detect(qrVideo);
+        if (codes.length > 0 && codes[0].rawValue) {
+          return codes[0].rawValue.trim();
+        }
+      } catch {
+        // Fall through to jsQR canvas decoding
+      }
+    }
+    if (typeof window.jsQR === "function" && qrScanCtx) {
+      const vw = qrVideo.videoWidth;
+      const vh = qrVideo.videoHeight;
+      if (qrScanCanvas.width !== vw || qrScanCanvas.height !== vh) {
+        qrScanCanvas.width = vw;
+        qrScanCanvas.height = vh;
+      }
+      qrScanCtx.drawImage(qrVideo, 0, 0, vw, vh);
+      const imageData = qrScanCtx.getImageData(0, 0, vw, vh);
+      const decoded = window.jsQR(imageData.data, vw, vh, { inversionAttempts: "attemptBoth" });
+      if (decoded?.data) {
+        return decoded.data.trim();
+      }
+    }
+    return "";
+  };
+
   const startLiveBarcodeLoop = () => {
-    if (typeof window.BarcodeDetector !== "function" || !qrVideo) {
+    const hasDecoder = Boolean(barcodeDetector || typeof window.jsQR === "function");
+    if (!hasDecoder || !qrVideo) {
       if (cameraStatusAlert) {
         cameraStatusAlert.className = "alert alert-info mb-3";
-        cameraStatusAlert.textContent = "Camera stream is active. Automatic QR decoding is unavailable in this browser; use the token verification panel on the right or Manual Roster.";
+        cameraStatusAlert.textContent = "Camera stream is active. Automatic QR decoding is unavailable in this browser; enter the token manually or use Manual Roster.";
       }
       return;
     }
 
-    const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
-    const tick = async () => {
-      if (!activeStream || !qrVideo || qrVideo.readyState < 2) {
-        scanFrameId = requestAnimationFrame(tick);
-        return;
-      }
-      try {
-        const codes = await detector.detect(qrVideo);
-        if (codes.length > 0 && codes[0].rawValue) {
-          const val = codes[0].rawValue.trim();
-          const now = Date.now();
-          if (val !== lastScanCooldown.token || now - lastScanCooldown.at > 2500) {
-            lastScanCooldown = { token: val, at: now };
-            await processQrToken(val);
+    let lastDetectAt = 0;
+    const tick = async (ts) => {
+      if (!activeStream) return;
+      if (ts - lastDetectAt >= 150) {
+        lastDetectAt = ts;
+        try {
+          const val = await decodeQrFrame();
+          if (val) {
+            const now = Date.now();
+            if (val !== lastScanCooldown.token || now - lastScanCooldown.at > 2500) {
+              lastScanCooldown = { token: val, at: now };
+              if (qrTokenInput) qrTokenInput.value = val;
+              await processQrToken(val);
+            }
           }
+        } catch {
+          // Ignore transient frame decode errors
         }
-      } catch {
-        // Ignore transient frame decode errors
       }
       scanFrameId = requestAnimationFrame(tick);
     };
@@ -869,7 +917,11 @@ async function initTakeAttendance() {
 
     try {
       activeStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        },
         audio: false
       });
 
@@ -881,11 +933,12 @@ async function initTakeAttendance() {
       qrReticle?.classList.remove("d-none");
       qrOverlay?.classList.add("d-none");
       startCameraBtn.classList.add("d-none");
+      captureScanBtn?.classList.remove("d-none");
       stopCameraBtn?.classList.remove("d-none");
 
       if (cameraStatusAlert) {
         cameraStatusAlert.className = "alert alert-success mb-3";
-        cameraStatusAlert.textContent = "Camera active. Hold a student QR badge inside the frame.";
+        cameraStatusAlert.textContent = "Camera active. Point at a student QR code for automatic scan, or tap Capture & Scan.";
       }
       startLiveBarcodeLoop();
     } catch (err) {
@@ -920,6 +973,17 @@ async function initTakeAttendance() {
         }
       }
     }
+  });
+
+  captureScanBtn?.addEventListener("click", async () => {
+    const val = await decodeQrFrame();
+    if (!val) {
+      showScanFeedback("No QR code detected in frame. Center the QR code inside the camera view and try again.", "warning");
+      return;
+    }
+    if (qrTokenInput) qrTokenInput.value = val;
+    lastScanCooldown = { token: val, at: Date.now() };
+    await processQrToken(val);
   });
 
   stopCameraBtn?.addEventListener("click", () => stopCamera(true));

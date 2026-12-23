@@ -9,6 +9,7 @@ import {
   getStudentAttendance,
   getStudentDashboard,
   getStudentProfile,
+  getStudentQr,
   getStudentReports,
   getStudentTimetable,
   updateStudentProfile
@@ -336,6 +337,117 @@ async function initReports() {
   await load();
 }
 
+function setTextById(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val || "";
+}
+
+function getCachedStudentQr() {
+  try {
+    const raw = localStorage.getItem("sc_student_qr_v1");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function renderStudentQrElements(qr, profile = {}) {
+  const qrImg = document.getElementById("studentQrImage");
+  const qrStatusBadge = document.getElementById("studentQrStatusBadge");
+  const qrMessage = document.getElementById("studentQrMessage");
+  const qrDownloadBtn = document.getElementById("downloadStudentQrBtn");
+  const qrPrintBtn = document.getElementById("printStudentQrBtn");
+  if (!qrImg || !qrStatusBadge || !qrMessage) return;
+
+  const idLabel = profile.institutionalId || profile.rollNumber || profile.id || "—";
+  if (profile.name) {
+    setTextById("studentQrName", profile.name);
+  }
+  if (profile.id || idLabel !== "—") {
+    setTextById("studentQrIdentity", `Student ID: ${profile.id || "—"} • Roll No: ${idLabel}`);
+  }
+  if (qr?.status === "active" && qr?.qrCode) {
+    qrImg.src = qr.qrCode;
+    qrImg.classList.remove("d-none");
+    qrStatusBadge.className = "badge text-bg-success";
+    qrStatusBadge.textContent = "Active";
+    setTextById("studentQrIssuedAt", qr.issuedAt ? `Issued: ${new Date(qr.issuedAt).toLocaleString()}` : "");
+    qrMessage.classList.add("d-none");
+    if (qrDownloadBtn) {
+      qrDownloadBtn.href = qr.qrCode;
+      qrDownloadBtn.download = `qr-${String(idLabel).replace(/[^a-zA-Z0-9_-]/g, "_")}.png`;
+      qrDownloadBtn.classList.remove("d-none");
+    }
+    if (qrPrintBtn) {
+      qrPrintBtn.classList.remove("d-none");
+      if (!qrPrintBtn.dataset.bound) {
+        qrPrintBtn.dataset.bound = "1";
+        qrPrintBtn.addEventListener("click", () => window.print());
+      }
+    }
+  } else {
+    qrImg.classList.add("d-none");
+    qrDownloadBtn?.classList.add("d-none");
+    qrPrintBtn?.classList.add("d-none");
+    const isRevoked = qr?.status === "revoked";
+    qrStatusBadge.className = `badge ${isRevoked ? "text-bg-danger" : "text-bg-secondary"}`;
+    qrStatusBadge.textContent = isRevoked ? "Revoked" : "Not Issued";
+    qrMessage.className = `alert ${isRevoked ? "alert-warning" : "alert-info"} mb-3`;
+    qrMessage.textContent = isRevoked
+      ? "Your QR credential has been revoked by an administrator."
+      : "No active QR credential issued yet. Please contact an administrator.";
+    qrMessage.classList.remove("d-none");
+  }
+}
+
+function syncStudentQrFromResponse(qrRes, loadedProfile, cachedQr) {
+  const qrImg = document.getElementById("studentQrImage");
+  const qrStatusBadge = document.getElementById("studentQrStatusBadge");
+  const qrMessage = document.getElementById("studentQrMessage");
+  const qrDownloadBtn = document.getElementById("downloadStudentQrBtn");
+  const qrPrintBtn = document.getElementById("printStudentQrBtn");
+  if (!qrImg || !qrStatusBadge || !qrMessage) return;
+
+  if (qrRes.status === "fulfilled") {
+    const qr = qrRes.value || {};
+    const cacheMatches = cachedQr
+      && String(cachedQr.profile?.id || "") === String(loadedProfile.id || "")
+      && cachedQr.qr?.status === qr.status
+      && cachedQr.qr?.issuedAt === qr.issuedAt;
+    if (!cacheMatches) {
+      renderStudentQrElements(qr, loadedProfile);
+    }
+    try {
+      if (qr.status === "active" && qr.qrCode) {
+        localStorage.setItem("sc_student_qr_v1", JSON.stringify({ profile: loadedProfile, qr }));
+      } else {
+        localStorage.removeItem("sc_student_qr_v1");
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  } else if (!(cachedQr?.qr?.status === "active" && cachedQr?.qr?.qrCode)) {
+    qrImg.classList.add("d-none");
+    qrDownloadBtn?.classList.add("d-none");
+    qrPrintBtn?.classList.add("d-none");
+    qrStatusBadge.className = "badge text-bg-danger";
+    qrStatusBadge.textContent = "Unavailable";
+    qrMessage.className = "alert alert-danger mb-3";
+    qrMessage.textContent = qrRes.reason?.message || "Unable to load your QR code.";
+    qrMessage.classList.remove("d-none");
+  }
+}
+
+async function initQrPage() {
+  const cachedQr = getCachedStudentQr();
+  if (cachedQr?.qr?.status === "active" && cachedQr?.qr?.qrCode) {
+    renderStudentQrElements(cachedQr.qr, cachedQr.profile || {});
+  }
+  const [profileRes, qrRes] = await Promise.allSettled([getStudentProfile(), getStudentQr()]);
+  const loadedProfile = profileRes.status === "fulfilled" ? (profileRes.value?.profile || {}) : {};
+  syncStudentQrFromResponse(qrRes, loadedProfile, cachedQr);
+}
+
 async function initProfile() {
   const form = document.getElementById("studentProfileForm");
   if (!form) return;
@@ -345,17 +457,27 @@ async function initProfile() {
     if (el) el.value = val || "";
   };
 
-  try {
-    const { profile = {} } = await getStudentProfile();
-    setVal("profileId", profile.id);
-    setVal("profileRoll", profile.rollNumber);
-    setVal("profileName", profile.name);
-    setVal("profileProgramme", `${profile.programme || ""} (${profile.semester || ""}, ${profile.batch || ""})`);
-    setVal("profileEmail", profile.email);
-    setVal("profilePhone", profile.phone);
-  } catch (err) {
-    handleApiError(err, { title: "Unable to Load Profile" });
+  const cachedQr = getCachedStudentQr();
+  if (cachedQr?.qr?.status === "active" && cachedQr?.qr?.qrCode) {
+    renderStudentQrElements(cachedQr.qr, cachedQr.profile || {});
   }
+
+  const [profileRes, qrRes] = await Promise.allSettled([getStudentProfile(), getStudentQr()]);
+
+  let loadedProfile = {};
+  if (profileRes.status === "fulfilled") {
+    loadedProfile = profileRes.value?.profile || {};
+    setVal("profileId", loadedProfile.id);
+    setVal("profileRoll", loadedProfile.rollNumber);
+    setVal("profileName", loadedProfile.name);
+    setVal("profileProgramme", `${loadedProfile.programme || ""} (${loadedProfile.semester || ""}, ${loadedProfile.batch || ""})`);
+    setVal("profileEmail", loadedProfile.email);
+    setVal("profilePhone", loadedProfile.phone);
+  } else {
+    handleApiError(profileRes.reason, { title: "Unable to Load Profile" });
+  }
+
+  syncStudentQrFromResponse(qrRes, loadedProfile, cachedQr);
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -394,6 +516,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (page === "dashboard") initDashboard();
   if (page === "timetable") initTimetable();
   if (page === "attendance") initAttendance();
+  if (page === "qr") initQrPage();
   if (page === "reports") initReports();
   if (page === "profile") initProfile();
 });

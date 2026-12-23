@@ -50,28 +50,20 @@
     </section>
 
     <section class="sc-surface-card">
-      <ul class="nav nav-pills gap-2 mb-4" id="attendanceModeTabs" role="tablist">
-        <li class="nav-item" role="presentation">
-          <button class="nav-link active sc-touch-target" id="tab-qr" data-bs-toggle="pill" data-bs-target="#qrPanel" type="button" role="tab" aria-controls="qrPanel" aria-selected="true">
-            <i class="bi bi-qr-code-scan me-1" aria-hidden="true"></i> QR Scanner
-          </button>
-        </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link sc-touch-target" id="tab-manual" data-bs-toggle="pill" data-bs-target="#manualPanel" type="button" role="tab" aria-controls="manualPanel" aria-selected="false">
-            <i class="bi bi-ui-checks me-1" aria-hidden="true"></i> Manual Roster
-          </button>
-        </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link sc-touch-target" id="tab-not-conducted" data-bs-toggle="pill" data-bs-target="#notConductedPanel" type="button" role="tab" aria-controls="notConductedPanel" aria-selected="false">
-            <i class="bi bi-slash-circle me-1" aria-hidden="true"></i> Not Conducted
-          </button>
-        </li>
-        <li class="nav-item" role="presentation">
-          <button class="nav-link sc-touch-target" id="tab-corrections" data-bs-toggle="pill" data-bs-target="#correctionPanel" type="button" role="tab" aria-controls="correctionPanel" aria-selected="false">
-            <i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Corrections
-          </button>
-        </li>
-      </ul>
+      <div class="nav nav-pills gap-2 mb-4" id="attendanceModeTabs" role="tablist">
+        <button class="nav-link active sc-touch-target" id="tab-qr" data-bs-toggle="pill" data-bs-target="#qrPanel" type="button" role="tab" aria-controls="qrPanel" aria-selected="true">
+          <i class="bi bi-qr-code-scan me-1" aria-hidden="true"></i> QR Scanner
+        </button>
+        <button class="nav-link sc-touch-target" id="tab-manual" data-bs-toggle="pill" data-bs-target="#manualPanel" type="button" role="tab" aria-controls="manualPanel" aria-selected="false">
+          <i class="bi bi-ui-checks me-1" aria-hidden="true"></i> Manual Roster
+        </button>
+        <button class="nav-link sc-touch-target" id="tab-not-conducted" data-bs-toggle="pill" data-bs-target="#notConductedPanel" type="button" role="tab" aria-controls="notConductedPanel" aria-selected="false">
+          <i class="bi bi-slash-circle me-1" aria-hidden="true"></i> Not Conducted
+        </button>
+        <button class="nav-link sc-touch-target" id="tab-corrections" data-bs-toggle="pill" data-bs-target="#correctionPanel" type="button" role="tab" aria-controls="correctionPanel" aria-selected="false">
+          <i class="bi bi-pencil-square me-1" aria-hidden="true"></i> Corrections
+        </button>
+      </div>
 
       <div class="tab-content">
         <!-- QR Scanner Tab -->
@@ -96,6 +88,9 @@
                 <button id="startCameraBtn" type="button" class="btn btn-primary sc-touch-target">
                   <i class="bi bi-camera-video me-1" aria-hidden="true"></i> Start Camera Scan
                 </button>
+                <button id="captureScanBtn" type="button" class="btn btn-primary sc-touch-target d-none">
+                  <i class="bi bi-qr-code-scan me-1" aria-hidden="true"></i> Capture &amp; Scan
+                </button>
                 <button id="stopCameraBtn" type="button" class="btn btn-outline-danger sc-touch-target d-none">
                   <i class="bi bi-stop-circle me-1" aria-hidden="true"></i> Stop Camera
                 </button>
@@ -111,7 +106,7 @@
                   QR codes contain only revocable non-personal identifiers. Enter or pick a session token below to test match and duplicate-scan handling without a camera.
                 </p>
                 <form id="qrTokenForm" novalidate>
-                  <div class="mb-3">
+                  <div id="qrSampleTokenGroup" class="mb-3">
                     <label for="qrSampleTokenSelect" class="form-label sc-label-muted">Quick Test Token (Dev Mode)</label>
                     <select id="qrSampleTokenSelect" class="form-select sc-touch-target">
                       <option value="">Choose a student token...</option>
@@ -198,7 +193,8 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script type="module" src="../assets/js/app.js"></script>
-  <script type="module" src="../assets/js/teacher-portal.js"></script>
+  <script type="module" src="../assets/js/teacher-portal.js?v=20261223b"></script>
 </body>
 </html>
