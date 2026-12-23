@@ -778,24 +778,6 @@ async function initStudents() {
     resetForm();
     nameInput.focus();
   });
-  programSelect?.addEventListener("change", () => {
-    syncTtDepartments();
-    syncTtClasses();
-    syncTtSubjectsAndTeachers();
-  });
-  departmentSelect?.addEventListener("change", () => {
-    syncTtClasses();
-    syncTtSubjectsAndTeachers();
-  });
-  classSelect?.addEventListener("change", () => syncTtSubjectsAndTeachers());
-  subjectSelect?.addEventListener("change", () => {
-    const selectedClass = classes.find((c) => String(c.id) === String(classSelect?.value || ""));
-    if (!selectedClass || !subjectSelect.value || !teacherSelect) return;
-    const matchedAsn = assignments.find(
-      (a) => String(a.classId) === String(selectedClass.id) && a.subjectCode === subjectSelect.value
-    );
-    if (matchedAsn) teacherSelect.value = String(matchedAsn.teacherId);
-  });
   cancelBtn?.addEventListener("click", resetForm);
 
   form.addEventListener("submit", async (e) => {
@@ -1092,24 +1074,6 @@ async function initTeachers() {
   resetBtn?.addEventListener("click", () => {
     resetForm();
     codeInput.focus();
-  });
-  programSelect?.addEventListener("change", () => {
-    syncTtDepartments();
-    syncTtClasses();
-    syncTtSubjectsAndTeachers();
-  });
-  departmentSelect?.addEventListener("change", () => {
-    syncTtClasses();
-    syncTtSubjectsAndTeachers();
-  });
-  classSelect?.addEventListener("change", () => syncTtSubjectsAndTeachers());
-  subjectSelect?.addEventListener("change", () => {
-    const selectedClass = classes.find((c) => String(c.id) === String(classSelect?.value || ""));
-    if (!selectedClass || !subjectSelect.value || !teacherSelect) return;
-    const matchedAsn = assignments.find(
-      (a) => String(a.classId) === String(selectedClass.id) && a.subjectCode === subjectSelect.value
-    );
-    if (matchedAsn) teacherSelect.value = String(matchedAsn.teacherId);
   });
   cancelBtn?.addEventListener("click", resetForm);
 
@@ -3046,24 +3010,6 @@ async function initHolidays() {
     }
   });
 
-  programSelect?.addEventListener("change", () => {
-    syncTtDepartments();
-    syncTtClasses();
-    syncTtSubjectsAndTeachers();
-  });
-  departmentSelect?.addEventListener("change", () => {
-    syncTtClasses();
-    syncTtSubjectsAndTeachers();
-  });
-  classSelect?.addEventListener("change", () => syncTtSubjectsAndTeachers());
-  subjectSelect?.addEventListener("change", () => {
-    const selectedClass = classes.find((c) => String(c.id) === String(classSelect?.value || ""));
-    if (!selectedClass || !subjectSelect.value || !teacherSelect) return;
-    const matchedAsn = assignments.find(
-      (a) => String(a.classId) === String(selectedClass.id) && a.subjectCode === subjectSelect.value
-    );
-    if (matchedAsn) teacherSelect.value = String(matchedAsn.teacherId);
-  });
   cancelBtn?.addEventListener("click", resetForm);
 
   holidayForm.addEventListener("submit", async (e) => {
