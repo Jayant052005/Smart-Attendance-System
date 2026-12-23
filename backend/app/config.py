@@ -22,6 +22,10 @@ class BaseConfig:
         f"sqlite:///{(BASE_DIR / 'instance' / 'smart_attendance_dev.db').as_posix()}",
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+        "pool_recycle": 300,
+    }
     TIMEZONE = os.getenv("TIMEZONE", "Asia/Kolkata")
     CORS_ORIGINS = [
         origin.strip()

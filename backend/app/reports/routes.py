@@ -184,6 +184,9 @@ def student_export_route():
 @teacher_reports_bp.get("/teacher/reports")
 @require_roles("teacher")
 def teacher_reports_route():
+    from app.models.academic import AcademicClass, AcademicTerm, Department, Program, Subject
+    from app.models.enrollment import TeacherAssignment
+
     teacher = get_authenticated_teacher()
     data = get_teacher_reports(teacher, request.args)
     paged = filter_and_paginate(
@@ -193,6 +196,60 @@ def teacher_reports_route():
     )
     data.update(paged)
     data["records"] = paged["items"]
+    progs = (
+        db.session.query(Program)
+        .join(AcademicClass, AcademicClass.program_id == Program.id)
+        .join(TeacherAssignment, TeacherAssignment.class_id == AcademicClass.id)
+        .filter(TeacherAssignment.teacher_id == teacher.id, TeacherAssignment.is_active.is_(True))
+        .distinct()
+        .order_by(Program.name.asc())
+        .all()
+    )
+    depts = (
+        db.session.query(Department)
+        .join(AcademicClass, AcademicClass.department_id == Department.id)
+        .join(TeacherAssignment, TeacherAssignment.class_id == AcademicClass.id)
+        .filter(TeacherAssignment.teacher_id == teacher.id, TeacherAssignment.is_active.is_(True))
+        .distinct()
+        .order_by(Department.name.asc())
+        .all()
+    )
+    terms = (
+        db.session.query(AcademicTerm)
+        .join(TeacherAssignment, TeacherAssignment.term_id == AcademicTerm.id)
+        .filter(TeacherAssignment.teacher_id == teacher.id, TeacherAssignment.is_active.is_(True))
+        .distinct()
+        .order_by(AcademicTerm.semester_number.asc(), AcademicTerm.id.asc())
+        .all()
+    )
+    subjs = (
+        db.session.query(Subject)
+        .join(TeacherAssignment, TeacherAssignment.subject_id == Subject.id)
+        .filter(TeacherAssignment.teacher_id == teacher.id, TeacherAssignment.is_active.is_(True))
+        .distinct()
+        .order_by(Subject.code.asc())
+        .all()
+    )
+    data["courses"] = [{"value": str(p.id), "label": p.name} for p in progs]
+    data["departments"] = [{"value": str(d.id), "label": d.name, "programId": str(d.program_id) if d.program_id else ""} for d in depts]
+    data["semesters"] = [
+        {
+            "value": str(t.id),
+            "label": t.name,
+            "programId": str(t.program_id) if t.program_id else "",
+            "departmentId": str(t.department_id) if t.department_id else "",
+        }
+        for t in terms
+    ]
+    data["subjects"] = [
+        {
+            "value": s.code,
+            "label": f"{s.code} — {s.name}",
+            "programId": str(s.program_id) if s.program_id else "",
+            "termId": str(s.term_id),
+        }
+        for s in subjs
+    ]
     return jsonify(data), 200
 
 

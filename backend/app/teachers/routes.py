@@ -199,6 +199,7 @@ def teacher_dashboard_route():
         {
             "profile": serialize_teacher(teacher),
             "assignedSessions": sessions_data["assignedSessions"],
+            "rosters": sessions_data["rosters"],
             "assignedClasses": get_my_assigned_classes(),
             "recentActivity": notifs["items"][:10],
             "unreadNotifications": notifs["unreadCount"],
@@ -209,8 +210,21 @@ def teacher_dashboard_route():
 @teacher_portal_bp.get("/teacher/profile")
 @require_roles("teacher")
 def get_teacher_profile_route():
+    from app.models.academic import Subject
+    from app.models.enrollment import TeacherAssignment
+
     teacher = get_authenticated_teacher()
-    return jsonify({"profile": serialize_teacher(teacher)}), 200
+    profile = serialize_teacher(teacher)
+    subjs = (
+        db.session.query(Subject)
+        .join(TeacherAssignment, TeacherAssignment.subject_id == Subject.id)
+        .filter(TeacherAssignment.teacher_id == teacher.id, TeacherAssignment.is_active.is_(True))
+        .distinct()
+        .order_by(Subject.code.asc())
+        .all()
+    )
+    profile["assignedSubjects"] = ", ".join(f"{s.code} — {s.name}" for s in subjs)
+    return jsonify({"profile": profile}), 200
 
 
 @teacher_portal_bp.put("/teacher/profile")

@@ -190,13 +190,20 @@ export async function submitTeacherQrScan(sessionId, token) {
   });
 }
 
+export async function startTeacherSession(sessionId) {
+  if (APP_CONFIG.useMockData) {
+    return { item: { id: sessionId, status: "active", sessionState: "in-progress" }, devPreview: true };
+  }
+  return apiRequest(`/teacher/sessions/${encodeURIComponent(sessionId)}/activate`, { method: "POST" });
+}
+
 export async function submitTeacherAttendance(sessionId, records) {
   if (APP_CONFIG.useMockData) {
     return { sessionState: "submitted", submittedAt: "Preview confirmed (Dev Mode)", devPreview: true };
   }
   return apiRequest(`/teacher/sessions/${encodeURIComponent(sessionId)}/attendance`, {
     method: "POST",
-    body: JSON.stringify({ records })
+    body: JSON.stringify({ records, finalize: true })
   });
 }
 

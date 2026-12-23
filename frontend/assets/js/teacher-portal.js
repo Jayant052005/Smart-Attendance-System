@@ -16,6 +16,7 @@ import {
   getTeacherStudentDetail,
   getTeacherTimetable,
   markSessionNotConducted,
+  startTeacherSession,
   submitAttendanceCorrection,
   submitTeacherAttendance,
   submitTeacherQrScan,
@@ -70,12 +71,18 @@ function computeRosterCounts(roster, sessionState) {
 }
 
 function getSessionRosterCopy(rostersMap, session) {
-  const base = rostersMap?.[session.classId] || [];
+  const base =
+    rostersMap?.[session.id]
+    || rostersMap?.[String(session.id)]
+    || rostersMap?.[session.classId]
+    || rostersMap?.[String(session.classId)]
+    || [];
   return base.map((student) => {
-    if (session.sessionState === "pending") {
-      return { ...student, status: "not-marked" };
+    const batch = student.batch || student.className || session.className || "";
+    if (session.sessionState === "pending" || !student.status || student.status === "active") {
+      return { ...student, batch, status: "not-marked" };
     }
-    return { ...student };
+    return { ...student, batch };
   });
 }
 
@@ -106,6 +113,7 @@ async function initDashboard() {
       const data = await getTeacherDashboard();
       const profile = data.profile || {};
       const assignedSessions = data.assignedSessions || [];
+      const assignedClasses = data.assignedClasses || [];
       const recentActivity = data.recentActivity || [];
       const rostersMap = data.rosters || {};
 
@@ -123,11 +131,44 @@ async function initDashboard() {
 
       let rosterTable = null;
 
-      const renderSession = (sessionId) => {
-        const session = assignedSessions.find((s) => s.id === sessionId) || assignedSessions[0];
+      const renderSession = async (sessionId) => {
+        const session = assignedSessions.find((s) => String(s.id) === String(sessionId)) || assignedSessions[0];
         if (!session) {
-          renderEmptyState(ringHost, "No assigned sessions found.", "bi-calendar-x");
-          renderEmptyState(rosterHost, "No class roster available.", "bi-people");
+          renderEmptyState(ringHost, "No assigned sessions found for today.", "bi-calendar-x");
+          if (assignedClasses.length && rosterHost) {
+            const firstCls = assignedClasses[0];
+            if (classMeta) {
+              classMeta.textContent = `${firstCls.name || firstCls.batch} • ${firstCls.programme || ""}${firstCls.department ? ` / ${firstCls.department}` : ""} (${firstCls.studentCount ?? 0} students)`;
+            }
+            if (openClassRosterLink) openClassRosterLink.href = `students.html?class=${encodeURIComponent(firstCls.id)}`;
+            try {
+              const clsStudents = await getTeacherClassStudents(firstCls.id);
+              const rows = (clsStudents.students || clsStudents.items || []).map((r) => ({
+                ...r,
+                batch: r.batch || r.className || firstCls.name || "",
+                displayStatus: ["present", "absent", "late", "not-marked", "not-conducted"].includes(String(r.status || "").toLowerCase())
+                  ? r.status
+                  : "not-marked"
+              }));
+              rosterTable = createDataTable({
+                container: rosterHost,
+                columns: [
+                  { key: "rollNumber", label: "Roll No" },
+                  { key: "name", label: "Student Name" },
+                  { key: "batch", label: "Batch" },
+                  { key: "displayStatus", label: "Session Status", render: (row) => createStatusBadge(row.displayStatus) }
+                ],
+                rows,
+                pageSize: 6,
+                searchPlaceholder: "Search roll number or student...",
+                emptyMessage: "No students enrolled in this class."
+              });
+            } catch {
+              renderEmptyState(rosterHost, "No class roster available.", "bi-people");
+            }
+          } else {
+            renderEmptyState(rosterHost, "No class roster available.", "bi-people");
+          }
           return;
         }
 
@@ -298,9 +339,12 @@ async function initTimetable() {
         periods.forEach((p) => {
           const row = createEl("div", "sc-list-item");
           const left = createEl("div");
+          const subjName = p.subject || p.subjectName || "";
+          const timeStr = p.time || (p.startsAt && p.endsAt ? `${p.startsAt} - ${p.endsAt}` : "");
+          const roomStr = p.room || "Room TBD";
           left.append(
-            createEl("div", "fw-semibold", `${p.subjectCode} — ${p.subject}`),
-            createEl("div", "sc-label-muted", `${p.time} • ${p.className} • ${p.room}`)
+            createEl("div", "fw-semibold", `${p.subjectCode || ""}${subjName ? ` — ${subjName}` : ""}`),
+            createEl("div", "sc-label-muted", [timeStr, p.className, roomStr].filter(Boolean).join(" • "))
           );
 
           const right = createEl("div", "d-flex flex-wrap align-items-center gap-2");
@@ -535,7 +579,27 @@ async function initTakeAttendance() {
           ? "Not Conducted"
           : "Draft (Unsaved)";
       const note = createEl("span", "sc-label-muted", stateText);
-      sessionStateBadgeWrap.replaceChildren(note, createSessionBadge(session.sessionState));
+      const nodes = [note, createSessionBadge(session.sessionState)];
+      if (session.status === "scheduled" || session.sessionState === "pending") {
+        const startBtn = createEl("button", "btn btn-sm btn-outline-primary sc-touch-target", "Start Session");
+        startBtn.type = "button";
+        startBtn.addEventListener("click", async () => {
+          setFormPending(startBtn, true, "Starting...");
+          try {
+            await startTeacherSession(session.id);
+            session.status = "active";
+            session.sessionState = "in-progress";
+            renderSessionHeader();
+            showToast({ title: "Session Started", message: "You can now mark attendance.", type: "success" });
+          } catch (err) {
+            handleApiError(err, { title: "Unable to Start Session" });
+          } finally {
+            setFormPending(startBtn, false);
+          }
+        });
+        nodes.push(startBtn);
+      }
+      sessionStateBadgeWrap.replaceChildren(...nodes);
     }
 
     if (submissionBanner) {
@@ -694,6 +758,11 @@ async function initTakeAttendance() {
 
     let apiResult = null;
     try {
+      if (session.status === "scheduled" || session.sessionState === "pending") {
+        await startTeacherSession(session.id);
+        session.status = "active";
+        session.sessionState = "in-progress";
+      }
       apiResult = await submitTeacherQrScan(session.id, token);
     } catch (err) {
       handleApiError(err, { title: "QR Verification Failed" });
@@ -907,6 +976,11 @@ async function initTakeAttendance() {
 
     setFormPending(submitAttendanceBtn, true, "Submitting...");
     try {
+      if (session.status === "scheduled" || session.sessionState === "pending") {
+        await startTeacherSession(session.id);
+        session.status = "active";
+        session.sessionState = "in-progress";
+      }
       const res = await submitTeacherAttendance(
         session.id,
         roster.map((r) => ({ studentId: r.id, status: r.status }))
@@ -1153,7 +1227,20 @@ async function initStudents() {
     renderLoadingState(tableHost, 4);
     try {
       const data = await getTeacherClassRosters();
-      const classes = data.classes || [];
+      const rawClasses = data.classes || data.items || [];
+      const classes = rawClasses.map((c) => {
+        const val = String(c.value ?? c.id);
+        const firstSubj = c.subjects?.[0];
+        return {
+          ...c,
+          value: val,
+          className: c.className || c.name || c.batch || val,
+          label: c.label || `${c.name || c.batch} — ${c.programme || ""}${c.department ? ` / ${c.department}` : ""}`,
+          totalStudents: c.totalStudents ?? c.studentCount ?? 0,
+          subjectCode: c.subjectCode || firstSubj?.code || "",
+          subject: c.subject || firstSubj?.name || ""
+        };
+      });
       const rosters = data.rosters || {};
 
       if (!classes.length) {
@@ -1220,16 +1307,34 @@ async function initStudents() {
         classCardsHost.replaceChildren(frag);
       };
 
-      const renderRoster = (classId) => {
-        activeClassId = classId;
-        const cls = classes.find((c) => c.value === classId);
+      const renderRoster = async (classId) => {
+        activeClassId = String(classId);
+        const cls = classes.find((c) => String(c.value) === activeClassId);
         if (heading && cls) heading.textContent = `Student List — ${cls.className || cls.label}`;
         if (metaSummary && cls) {
           const avgPart = typeof cls.avgAttendance === "number" ? `Avg Attendance: ${cls.avgAttendance}%` : "Avg Attendance: N/A";
-          metaSummary.textContent = `${cls.department || ""} • Session ${cls.academicSession || "2026-27"} • Conducted Sessions: ${cls.conductedSessions ?? 0} • ${avgPart}`.replace(/^[ •]+/, "");
+          metaSummary.textContent = `${cls.department || ""} • Session ${cls.academicSession || cls.academicYear || "2026-27"} • Conducted Sessions: ${cls.conductedSessions ?? 0} • ${avgPart}`.replace(/^[ •]+/, "");
         }
 
-        const baseRows = rosters[classId] || [];
+        if (!rosters[activeClassId]) {
+          renderLoadingState(tableHost, 4);
+          try {
+            const stuRes = await getTeacherClassStudents(activeClassId);
+            rosters[activeClassId] = (stuRes.students || stuRes.items || []).map((s) => ({
+              ...s,
+              batch: s.batch || s.className || cls?.className || "",
+              overallPercentage: s.overallPercentage ?? s.attendancePct ?? 0,
+              status: ["present", "absent", "late", "not-marked", "not-conducted"].includes(String(s.status || "").toLowerCase())
+                ? s.status
+                : "not-marked"
+            }));
+          } catch (fetchErr) {
+            handleApiError(fetchErr, { title: "Unable to Load Class Students" });
+            rosters[activeClassId] = [];
+          }
+        }
+
+        const baseRows = rosters[activeClassId] || [];
         const selectedStatus = statusFilter?.value || "";
         const rows = selectedStatus ? baseRows.filter((r) => r.status === selectedStatus) : baseRows;
 
@@ -1350,21 +1455,30 @@ async function initReports() {
             { key: "date", label: "Date" },
             { key: "subjectCode", label: "Code" },
             { key: "subject", label: "Subject" },
-            { key: "classId", label: "Batch" },
+            { key: "className", label: "Batch", render: (row) => row.className || row.classId },
             { key: "total", label: "Total" },
             { key: "present", label: "Present" },
             { key: "absent", label: "Absent" },
             {
               key: "sessionState",
               label: "Session State",
-              render: (row) => row.sessionState === "Not Conducted"
-                ? createStatusBadge("not-conducted")
-                : createStatusBadge("present")
+              render: (row) => {
+                const s = String(row.sessionState || "").toLowerCase();
+                if (s === "conducted") return createSessionBadge("submitted");
+                if (s === "not conducted") return createSessionBadge("not-conducted");
+                if (s === "active") return createSessionBadge("in-progress");
+                if (s === "cancelled") return createSessionBadge("cancelled");
+                return createSessionBadge("pending");
+              }
             },
             {
               key: "percentage",
               label: "Attendance %",
-              render: (row) => (typeof row.percentage === "number" ? `${row.percentage}%` : "Excluded")
+              render: (row) => (
+                typeof row.percentage === "number"
+                  ? `${row.percentage}%`
+                  : (String(row.sessionState || "").toLowerCase() === "not conducted" ? "Excluded" : "Pending")
+              )
             }
           ],
           rows: currentRows,
@@ -1376,8 +1490,23 @@ async function initReports() {
 
         createFilterBar({
           container: filterHost,
-          semesters: data.semesters || [],
-          subjects: data.subjects || [],
+          showDateRange: false,
+          showMonth: false,
+          showPeriodMode: true,
+          courses: data.courses || [],
+          departments: data.departments || [],
+          semesters: (data.semesters || []).map((s) => ({
+            value: String(s.value ?? s.id),
+            label: s.label ?? s.name,
+            programId: s.programId || "",
+            departmentId: s.departmentId || ""
+          })),
+          subjects: (data.subjects || []).map((s) => ({
+            value: s.value ?? s.code,
+            label: s.label ?? `${s.code} — ${s.name}`,
+            programId: s.programId || "",
+            termId: s.termId || ""
+          })),
           onReset: () => table?.clearSearch(),
           onChange: (values) => load(values)
         });
