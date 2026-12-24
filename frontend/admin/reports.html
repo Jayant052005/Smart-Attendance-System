@@ -16,7 +16,7 @@
     <div class="sc-page-header">
       <div>
         <h1 class="sc-page-title">Institution-Wide Reports</h1>
-        <p class="sc-label-muted mb-0">Filter by class, subject, teacher, student, date range, month, or semester.</p>
+        <p class="sc-label-muted mb-0">Filter by class, department, semester, section, teacher, day wise, weekly, monthly, or semester wise.</p>
       </div>
       <div class="d-flex flex-wrap gap-2 sc-no-print">
         <button id="adminPrintReportBtn" type="button" class="btn btn-outline-secondary sc-touch-target">
@@ -35,17 +35,25 @@
     <section class="sc-surface-card sc-no-print">
       <h2 class="sc-section-title">Report Filters</h2>
       <div class="row g-3 mb-3">
-        <div class="col-12 col-md-4">
-          <label for="reportClassFilter" class="form-label sc-label-muted mb-1">Class / Batch</label>
+        <div class="col-12 col-md-3 col-lg">
+          <label for="reportClassFilter" class="form-label sc-label-muted mb-1">Class</label>
           <select id="reportClassFilter" class="form-select sc-touch-target"></select>
         </div>
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-3 col-lg">
+          <label for="reportDepartmentFilter" class="form-label sc-label-muted mb-1">Department</label>
+          <select id="reportDepartmentFilter" class="form-select sc-touch-target"></select>
+        </div>
+        <div class="col-12 col-md-3 col-lg">
+          <label for="reportSemesterFilter" class="form-label sc-label-muted mb-1">Semester</label>
+          <select id="reportSemesterFilter" class="form-select sc-touch-target"></select>
+        </div>
+        <div class="col-12 col-md-3 col-lg">
+          <label for="reportSectionFilter" class="form-label sc-label-muted mb-1">Section</label>
+          <select id="reportSectionFilter" class="form-select sc-touch-target"></select>
+        </div>
+        <div class="col-12 col-md-3 col-lg">
           <label for="reportTeacherFilter" class="form-label sc-label-muted mb-1">Teacher</label>
           <select id="reportTeacherFilter" class="form-select sc-touch-target"></select>
-        </div>
-        <div class="col-12 col-md-4">
-          <label for="reportStudentFilter" class="form-label sc-label-muted mb-1">Student / Scope</label>
-          <select id="reportStudentFilter" class="form-select sc-touch-target"></select>
         </div>
       </div>
       <div id="adminReportFilters"></div>

@@ -1,8 +1,9 @@
 """Timetable, holiday, and schedule exception services with conflict validation."""
 
 from collections.abc import Mapping
-from datetime import date, time
+from datetime import date, datetime, time
 from typing import Any
+from zoneinfo import ZoneInfo
 from sqlalchemy import func
 
 from app.errors import ApiError
@@ -375,6 +376,25 @@ def save_timetable_entry(entry_id: int | None, payload: dict, actor_user_id: int
         new_values=serialize_timetable_entry(entry),
     )
     db.session.commit()
+
+    today_ist = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    if (
+        entry.is_active
+        and entry.day_of_week == today_ist.isoweekday()
+        and entry.effective_from <= today_ist
+        and (entry.effective_until is None or today_ist <= entry.effective_until)
+    ):
+        from app.sessions.services import generate_sessions
+
+        generate_sessions(
+            {
+                "startDate": today_ist.isoformat(),
+                "endDate": today_ist.isoformat(),
+                "classId": entry.class_id,
+            },
+            actor_user_id=actor_user_id,
+        )
+
     return serialize_timetable_entry(entry)
 
 

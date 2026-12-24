@@ -97,7 +97,7 @@ function createActionButtons(buttons) {
   return wrap;
 }
 
-function populateSelect(selectEl, items, placeholder, getValue, getLabel) {
+function populateSelect(selectEl, items, placeholder, getValue, getLabel, selectedValue = "") {
   if (!selectEl) return;
   const opts = [];
   if (placeholder !== null) {
@@ -111,6 +111,12 @@ function populateSelect(selectEl, items, placeholder, getValue, getLabel) {
     opts.push(opt);
   });
   selectEl.replaceChildren(...opts);
+  if (selectedValue !== "" && selectedValue !== null && selectedValue !== undefined) {
+    const target = String(selectedValue);
+    if (items.some((item) => String(getValue(item)) === target)) {
+      selectEl.value = target;
+    }
+  }
 }
 
 /* ==========================================================================
@@ -3055,9 +3061,11 @@ async function initReports() {
   const statsHost = document.getElementById("adminReportStatsRow");
   const filterHost = document.getElementById("adminReportFilters");
   const tableHost = document.getElementById("adminReportTable");
-  const classFilter = document.getElementById("reportClassFilter");
+  const programFilter = document.getElementById("reportClassFilter");
+  const departmentFilter = document.getElementById("reportDepartmentFilter");
+  const semesterFilter = document.getElementById("reportSemesterFilter");
+  const sectionFilter = document.getElementById("reportSectionFilter");
   const teacherFilter = document.getElementById("reportTeacherFilter");
-  const studentFilter = document.getElementById("reportStudentFilter");
   const printBtn = document.getElementById("adminPrintReportBtn");
   const downloadBtn = document.getElementById("adminDownloadReportBtn");
   if (!filterHost || !tableHost) return;
@@ -3067,6 +3075,7 @@ async function initReports() {
   let visibleRows = [];
   let table = null;
   let dropdownsReady = false;
+  let catalogState = { programs: [], departments: [], semesters: [], classes: [], teachers: [], assignments: [] };
 
   const renderSummaryCards = (rows) => {
     if (!statsHost) return;
@@ -3097,31 +3106,131 @@ async function initReports() {
   };
 
   const getCombinedFilters = () => ({
-    classId: classFilter?.value || "",
-    teacherId: teacherFilter?.value || "",
-    studentClassId: studentFilter?.value || "",
-    ...barValues
+    ...barValues,
+    programId: programFilter?.value || "",
+    departmentId: departmentFilter?.value || "",
+    termId: semesterFilter?.value || "",
+    section: sectionFilter?.value || "",
+    teacherId: teacherFilter?.value || ""
   });
+
+  const syncCascadingDropdowns = () => {
+    const selProgram = programFilter?.value || "";
+    const filteredDepts = selProgram
+      ? catalogState.departments.filter((d) => String(d.programId) === String(selProgram))
+      : catalogState.departments;
+    populateSelect(
+      departmentFilter,
+      filteredDepts,
+      "All Departments",
+      (d) => d.id,
+      (d) => d.code ? `${d.code} — ${d.name}` : d.name,
+      departmentFilter?.value || ""
+    );
+
+    const selDept = departmentFilter?.value || "";
+    const filteredSems = catalogState.semesters.filter(
+      (s) => (!selProgram || String(s.programId) === String(selProgram))
+        && (!selDept || String(s.departmentId) === String(selDept))
+    );
+    const deptMap = new Map(catalogState.departments.map((d) => [String(d.id), d.code || d.name]));
+    populateSelect(
+      semesterFilter,
+      filteredSems,
+      "All Semesters",
+      (s) => s.id,
+      (s) => {
+        const deptLabel = !selDept && s.departmentId ? deptMap.get(String(s.departmentId)) : "";
+        return deptLabel ? `${s.name} (${deptLabel})` : s.name;
+      },
+      semesterFilter?.value || ""
+    );
+
+    const selSem = semesterFilter?.value || "";
+    const matchingClasses = catalogState.classes.filter(
+      (c) => (!selProgram || String(c.programId) === String(selProgram))
+        && (!selDept || String(c.departmentId) === String(selDept))
+        && (!selSem || String(c.termId) === String(selSem))
+    );
+    const uniqueSections = [...new Set(matchingClasses.map((c) => c.section).filter(Boolean))].sort();
+    populateSelect(
+      sectionFilter,
+      uniqueSections.map((sec) => ({ id: sec, label: sec })),
+      "All Sections",
+      (s) => s.id,
+      (s) => s.label,
+      sectionFilter?.value || ""
+    );
+
+    const selSection = sectionFilter?.value || "";
+    const scopedClasses = selSection
+      ? matchingClasses.filter((c) => String(c.section) === String(selSection))
+      : matchingClasses;
+    const scopedClassIds = new Set(scopedClasses.map((c) => String(c.id)));
+    const deptIdsInProgram = new Set(filteredDepts.map((d) => String(d.id)));
+    const assignedTeacherIds = new Set(
+      catalogState.assignments
+        .filter((a) => scopedClassIds.has(String(a.classId)))
+        .map((a) => String(a.teacherId))
+    );
+    const filteredTeachers = catalogState.teachers.filter((t) => {
+      if (!selProgram && !selDept && !selSem && !selSection) return true;
+      if (assignedTeacherIds.has(String(t.id))) return true;
+      if (selDept) return String(t.departmentId) === String(selDept);
+      if (selProgram) return deptIdsInProgram.has(String(t.departmentId));
+      return false;
+    });
+    populateSelect(
+      teacherFilter,
+      filteredTeachers,
+      "All Teachers",
+      (t) => t.id,
+      (t) => t.name,
+      teacherFilter?.value || ""
+    );
+  };
 
   const load = async () => {
     if (!table) renderLoadingState(tableHost, 4);
     try {
-      const data = await getAdminReports(getCombinedFilters());
-      filteredRows = data.records || [];
-
       if (!dropdownsReady) {
-        populateSelect(classFilter, data.classes || [], "All Classes", (c) => c.id, (c) => `${c.batch} (${c.semesterLabel || c.semester})`);
-        populateSelect(teacherFilter, data.teachers || [], "All Teachers", (t) => t.id, (t) => t.name);
-        populateSelect(studentFilter, data.students || [], "All Students", (s) => s.classId, (s) => `${s.rollNumber} — ${s.name} (${s.classId})`);
+        const overviewData = await getAdminClassesAndAssignments();
+        catalogState = {
+          programs: overviewData.programs || [],
+          departments: overviewData.departments || [],
+          semesters: overviewData.semesters || [],
+          classes: overviewData.classes || [],
+          teachers: overviewData.teachers || [],
+          assignments: overviewData.assignments || []
+        };
+
+        populateSelect(
+          programFilter,
+          catalogState.programs,
+          "All Classes",
+          (p) => p.id,
+          (p) => p.code ? `${p.code} — ${p.name}` : p.name
+        );
+        syncCascadingDropdowns();
 
         createFilterBar({
           container: filterHost,
-          semesters: data.semesters || [],
-          subjects: data.subjects || [],
+          showDateRange: false,
+          showMonth: false,
+          showPeriodMode: true,
+          periodOptions: [
+            { value: "session", label: "Semester wise" },
+            { value: "date", label: "Day wise" },
+            { value: "weekly", label: "Weekly" },
+            { value: "monthly", label: "Monthly" }
+          ],
           onReset: () => {
-            if (classFilter) classFilter.value = "";
+            if (programFilter) programFilter.value = "";
+            if (departmentFilter) departmentFilter.value = "";
+            if (semesterFilter) semesterFilter.value = "";
+            if (sectionFilter) sectionFilter.value = "";
             if (teacherFilter) teacherFilter.value = "";
-            if (studentFilter) studentFilter.value = "";
+            syncCascadingDropdowns();
             table?.clearSearch();
           },
           onChange: (values) => {
@@ -3132,12 +3241,15 @@ async function initReports() {
         dropdownsReady = true;
       }
 
+      const data = await getAdminReports(getCombinedFilters());
+      filteredRows = data.records || [];
+
       if (!table) {
         table = createDataTable({
           container: tableHost,
           columns: [
             { key: "date", label: "Date" },
-            { key: "classId", label: "Class" },
+            { key: "className", label: "Class" },
             { key: "subjectCode", label: "Code" },
             { key: "subject", label: "Subject" },
             { key: "teacherName", label: "Teacher" },
@@ -3173,9 +3285,13 @@ async function initReports() {
     }
   };
 
-  [classFilter, teacherFilter, studentFilter].forEach((el) => {
-    el?.addEventListener("change", load);
+  [programFilter, departmentFilter, semesterFilter, sectionFilter].forEach((el) => {
+    el?.addEventListener("change", () => {
+      syncCascadingDropdowns();
+      load();
+    });
   });
+  teacherFilter?.addEventListener("change", load);
 
   printBtn?.addEventListener("click", () => window.print());
 

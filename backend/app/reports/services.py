@@ -119,6 +119,7 @@ def _parse_report_filters(filters: Mapping[str, Any]) -> dict[str, Any]:
         "program_id": _parse_int(filters.get("programId") or filters.get("courseId"), "programId"),
         "department_id": _parse_int(filters.get("departmentId"), "departmentId"),
         "class_id": _parse_int(filters.get("classId") or filters.get("studentClassId"), "classId"),
+        "section": str(filters.get("section") or "").strip() or None,
         "teacher_id": _parse_int(filters.get("teacherId"), "teacherId"),
         "student_id": _parse_int(filters.get("studentId"), "studentId"),
         "subject_id": _parse_int(filters.get("subjectId"), "subjectId"),
@@ -303,6 +304,8 @@ def _query_session_metrics(
         query = query.filter(AcademicClass.program_id == parsed["program_id"])
     if parsed["department_id"] is not None:
         query = query.filter(AcademicClass.department_id == parsed["department_id"])
+    if parsed["section"]:
+        query = query.filter(func.lower(AcademicClass.section) == parsed["section"].lower())
     if parsed["teacher_id"] is not None:
         query = query.filter(TimetableEntry.teacher_id == parsed["teacher_id"])
     if parsed["term_id"] is not None:
@@ -354,6 +357,8 @@ def _query_session_metrics(
         expected_total = len(covered_students | {r.student_id for r in recs})
         if parsed["student_id"] is not None:
             expected_total = 1 if (parsed["student_id"] in covered_students or recs) else 0
+            if expected_total == 0:
+                continue
 
         present = sum(1 for r in recs if r.status == "present")
         absent = sum(1 for r in recs if r.status == "absent")

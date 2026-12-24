@@ -449,7 +449,7 @@ def test_session_creation_teacher_validation_lifecycle_and_history(phase6_ctx):
     hist_resp = t1_client.get("/api/v1/teacher/sessions?includeHistory=true")
     assert hist_resp.status_code == 200
     items = _json(hist_resp)["items"]
-    assert len(items) == 3
+    assert {s_mon_id, s_thu_id, s_future_id}.issubset({item["id"] for item in items})
 
     detail = _json(admin.get(f"/api/v1/admin/sessions/{s_mon_id}"))["item"]
     actions = [h["action"] for h in detail["history"]]
