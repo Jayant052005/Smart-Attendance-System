@@ -201,6 +201,7 @@ def teacher_dashboard_route():
             "assignedSessions": sessions_data["assignedSessions"],
             "rosters": sessions_data["rosters"],
             "assignedClasses": get_my_assigned_classes(),
+            "holidayToday": sessions_data.get("holidayToday"),
             "recentActivity": notifs["items"][:10],
             "unreadNotifications": notifs["unreadCount"],
         }

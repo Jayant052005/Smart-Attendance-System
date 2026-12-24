@@ -853,6 +853,7 @@ def get_teacher_sessions_payload(filters: Mapping[str, Any]) -> dict[str, Any]:
             corrections.extend(roster_data["corrections"])
         except ApiError:
             rosters[str(sid)] = []
+    today_holiday = Holiday.query.filter_by(holiday_date=today).first()
     return {
         "profile": {
             "id": teacher.id,
@@ -864,4 +865,9 @@ def get_teacher_sessions_payload(filters: Mapping[str, Any]) -> dict[str, Any]:
         "assignedSessions": items,
         "rosters": rosters,
         "corrections": corrections,
+        "holidayToday": (
+            {"date": today.isoformat(), "name": today_holiday.name}
+            if today_holiday
+            else None
+        ),
     }
