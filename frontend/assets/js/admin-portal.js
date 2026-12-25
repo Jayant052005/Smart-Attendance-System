@@ -588,8 +588,10 @@ async function initStudents() {
               rollInput.value = row.rollNumber || "";
               emailInput.value = row.email || "";
               if (phoneInput) phoneInput.value = row.phone || "";
-              if (departmentInput) departmentInput.value = row.department || "";
               if (programInput) programInput.value = row.program || "";
+              syncStudentDepartmentOptions(departmentInput, programInput?.value || "", "Select department...");
+              if (departmentInput) departmentInput.value = row.department || "";
+              syncStudentSemesterOptions(semesterInput, programInput?.value || "", departmentInput?.value || "", "Select semester...", true);
               if (semesterInput) semesterInput.value = row.termId || row.semester || "";
               if (sectionInput) sectionInput.value = row.section || "";
               if (sessionInput) sessionInput.value = row.academicSession || row.academicYear || "";
@@ -671,7 +673,7 @@ async function initStudents() {
 
       populateSelect(programInput, programmes, "Select course / program...", (p) => p, (p) => p);
       syncStudentDepartmentOptions(departmentInput, programInput?.value || "", "Select department...");
-      populateSelect(semesterInput, semesters.filter((s) => s.status !== "Inactive"), "Select semester...", (s) => s.id, (s) => s.name);
+      syncStudentSemesterOptions(semesterInput, programInput?.value || "", departmentInput?.value || "", "Select semester...", true);
       populateSelect(sectionInput, sections, "Select section...", (s) => s, (s) => s);
       populateSelect(sessionInput, academicSessions, "Select session...", (y) => y, (y) => y);
 
@@ -693,10 +695,16 @@ async function initStudents() {
 
   programInput?.addEventListener("change", () => {
     syncStudentDepartmentOptions(departmentInput, programInput.value, "Select department...");
+    syncStudentSemesterOptions(semesterInput, programInput.value, departmentInput?.value || "", "Select semester...", true);
     updateClassificationPreview();
   });
 
-  [departmentInput, semesterInput, sectionInput, sessionInput].forEach((el) => {
+  departmentInput?.addEventListener("change", () => {
+    syncStudentSemesterOptions(semesterInput, programInput?.value || "", departmentInput.value, "Select semester...", true);
+    updateClassificationPreview();
+  });
+
+  [semesterInput, sectionInput, sessionInput].forEach((el) => {
     el?.addEventListener("change", updateClassificationPreview);
   });
 
