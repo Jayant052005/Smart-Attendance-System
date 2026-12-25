@@ -114,6 +114,7 @@ async function initDashboard() {
       const profile = data.profile || {};
       const assignedSessions = data.assignedSessions || [];
       const assignedClasses = data.assignedClasses || [];
+      const holidayToday = data.holidayToday || null;
       const recentActivity = data.recentActivity || [];
       const rostersMap = data.rosters || {};
 
@@ -136,7 +137,13 @@ async function initDashboard() {
       const renderSession = async (sessionId) => {
         const session = assignedSessions.find((s) => String(s.id) === String(sessionId)) || assignedSessions[0];
         if (!session) {
-          renderEmptyState(ringHost, "No assigned sessions found for today.", "bi-calendar-x");
+          renderEmptyState(
+            ringHost,
+            holidayToday
+              ? `Today (${holidayToday.date}) is marked as a holiday: ${holidayToday.name}. Remove it in Admin → Holidays to run today's classes.`
+              : "No assigned sessions found for today.",
+            "bi-calendar-x"
+          );
           if (assignedClasses.length && rosterHost) {
             const firstCls = assignedClasses[0];
             if (classMeta) {
@@ -441,10 +448,17 @@ async function initTakeAttendance() {
   }
 
   const teacherProfile = sessionsData.profile || {};
+  const holidayToday = sessionsData.holidayToday || null;
   const sessions = (sessionsData.assignedSessions || []).map((s) => ({ ...s }));
   const rostersMap = sessionsData.rosters || {};
   const sessionRosters = new Map();
   sessions.forEach((s) => sessionRosters.set(s.id, getSessionRosterCopy(rostersMap, s)));
+
+  if (holidayToday && submissionBanner) {
+    submissionBanner.className = "alert alert-warning mt-3 mb-0";
+    submissionBanner.textContent = `Today (${holidayToday.date}) is marked as a holiday: ${holidayToday.name}. Today's scheduled periods are skipped unless the holiday is removed in Admin → Holidays.`;
+    submissionBanner.classList.remove("d-none");
+  }
 
   if (!sessions.length) {
     renderEmptyState(manualRosterHost, "No assigned sessions available for attendance.", "bi-calendar-x");
