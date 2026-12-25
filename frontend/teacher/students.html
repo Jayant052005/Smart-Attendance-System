@@ -18,9 +18,17 @@
         <h1 class="sc-page-title">My Assigned Classes</h1>
         <p class="sc-label-muted mb-0">Only classes assigned to you by the Super Admin are accessible here.</p>
       </div>
-      <div>
-        <label for="rosterClassSelect" class="form-label sc-label-muted mb-1">Selected Assigned Class</label>
-        <select id="rosterClassSelect" class="form-select sc-touch-target"></select>
+      <div class="d-flex flex-wrap gap-3">
+        <div>
+          <label for="rosterSemesterFilter" class="form-label sc-label-muted mb-1">Semester</label>
+          <select id="rosterSemesterFilter" class="form-select sc-touch-target">
+            <option value="">All Semesters</option>
+          </select>
+        </div>
+        <div>
+          <label for="rosterClassSelect" class="form-label sc-label-muted mb-1">Selected Assigned Class</label>
+          <select id="rosterClassSelect" class="form-select sc-touch-target"></select>
+        </div>
       </div>
     </div>
 
@@ -35,22 +43,42 @@
           <h2 id="rosterClassHeading" class="sc-section-title mb-1">Student List</h2>
           <p id="teacherClassMetaSummary" class="sc-label-muted mb-0"></p>
         </div>
-        <div>
-          <label for="teacherRosterStatusFilter" class="form-label sc-label-muted mb-1">Filter Status</label>
-          <select id="teacherRosterStatusFilter" class="form-select sc-touch-target">
-            <option value="">All Statuses</option>
-            <option value="present">Present</option>
-            <option value="absent">Absent</option>
-            <option value="not-marked">Not Marked</option>
-          </select>
+        <div class="d-flex flex-wrap align-items-end gap-2">
+          <div>
+            <label for="rosterSubjectFilter" class="form-label sc-label-muted mb-1">Subject</label>
+            <select id="rosterSubjectFilter" class="form-select sc-touch-target">
+              <option value="">All Subjects</option>
+            </select>
+          </div>
+          <div>
+            <label for="rosterThresholdInput" class="form-label sc-label-muted mb-1">Low Alert (&lt; %)</label>
+            <input id="rosterThresholdInput" type="number" min="0" max="100" step="1" value="75" class="form-control sc-touch-target">
+          </div>
+          <div class="form-check pb-2 ms-1">
+            <input id="rosterBelowThresholdOnly" class="form-check-input" type="checkbox">
+            <label for="rosterBelowThresholdOnly" class="form-check-label sc-label-muted">Below Alert Only</label>
+          </div>
+          <div>
+            <label for="teacherRosterStatusFilter" class="form-label sc-label-muted mb-1">Filter Status</label>
+            <select id="teacherRosterStatusFilter" class="form-select sc-touch-target">
+              <option value="">All Statuses</option>
+              <option value="present">Present</option>
+              <option value="absent">Absent</option>
+              <option value="not-marked">Not Marked</option>
+            </select>
+          </div>
+          <button id="exportClassRosterBtn" type="button" class="btn btn-outline-primary sc-touch-target">
+            <i class="bi bi-download me-1" aria-hidden="true"></i> Export CSV
+          </button>
         </div>
       </div>
+      <div id="rosterThresholdSummary" class="alert alert-light border py-2 px-3 mb-3 d-none" role="status"></div>
       <div id="teacherRosterTable"></div>
     </section>
   </main>
 
   <!-- Authorized Class Student Detail Modal -->
-  <div class="modal fade" id="teacherStudentDetailModal" tabindex="-1" aria-labelledby="teacherStudentModalTitle" aria-hidden="true">
+  <div class="modal fade" id="teacherStudentDetailModal" tabindex="-1" aria-labelledby="teacherStudentModalTitle" inert>
     <div class="modal-dialog modal-dialog-centered modal-lg">
       <div class="modal-content">
         <div class="modal-header">
@@ -67,6 +95,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script type="module" src="../assets/js/app.js"></script>
-  <script type="module" src="../assets/js/teacher-portal.js"></script>
+  <script type="module" src="../assets/js/teacher-portal.js?v=20261225c"></script>
 </body>
 </html>

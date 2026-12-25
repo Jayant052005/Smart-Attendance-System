@@ -9,6 +9,7 @@ from app.academics.services import serialize_class
 from app.errors import ApiError
 from app.extensions import db
 from app.models.academic import AcademicClass, AcademicTerm, Department, Subject
+from app.models.attendance import AttendanceRecord, ClassSession
 from app.models.enrollment import StudentEnrollment, TeacherAssignment
 from app.models.profiles import Student, Teacher
 from app.models.timetable import TimetableEntry
@@ -475,6 +476,76 @@ def get_my_assignments() -> list[dict]:
     return [serialize_assignment(r) for r in rows]
 
 
+def _get_class_attendance_stats(class_id: int, subject_id: int | None = None) -> dict[str, Any]:
+    """Computes conducted session count, class average %, and per-student stats/history."""
+    query = (
+        db.session.query(AttendanceRecord, ClassSession, Subject)
+        .join(ClassSession, ClassSession.id == AttendanceRecord.session_id)
+        .join(TimetableEntry, TimetableEntry.id == ClassSession.timetable_entry_id)
+        .join(Subject, Subject.id == TimetableEntry.subject_id)
+        .filter(
+            TimetableEntry.class_id == class_id,
+            ClassSession.status.notin_(("not_conducted", "cancelled")),
+        )
+    )
+    if subject_id is not None:
+        query = query.filter(TimetableEntry.subject_id == subject_id)
+
+    rows = query.order_by(ClassSession.session_date.desc(), ClassSession.starts_at.desc()).all()
+
+    per_student: dict[int, dict[str, Any]] = {}
+    session_ids: set[int] = set()
+    total_present = 0
+    total_marked = 0
+
+    for rec, sess, subj in rows:
+        session_ids.add(sess.id)
+        entry = per_student.setdefault(
+            rec.student_id,
+            {
+                "attended": 0,
+                "absent": 0,
+                "total": 0,
+                "latestStatus": None,
+                "history": [],
+            },
+        )
+        status_norm = str(rec.status or "").lower()
+        if entry["latestStatus"] is None:
+            entry["latestStatus"] = status_norm or "not-marked"
+        if status_norm in ("present", "late"):
+            entry["attended"] += 1
+            entry["total"] += 1
+            total_present += 1
+            total_marked += 1
+        elif status_norm == "absent":
+            entry["absent"] += 1
+            entry["total"] += 1
+            total_marked += 1
+
+        entry["history"].append(
+            {
+                "date": sess.session_date.isoformat(),
+                "subjectCode": subj.code,
+                "subject": subj.name,
+                "sessionState": sess.status,
+                "status": status_norm or "not-marked",
+            }
+        )
+
+    for info in per_student.values():
+        tot = info["total"]
+        info["overallPercentage"] = round((info["attended"] / tot) * 100, 1) if tot > 0 else 0.0
+
+    conducted_sessions = len(session_ids)
+    avg_attendance = round((total_present / total_marked) * 100, 1) if total_marked > 0 else 0.0
+    return {
+        "conductedSessions": conducted_sessions,
+        "avgAttendance": avg_attendance,
+        "perStudent": per_student,
+    }
+
+
 def get_my_assigned_classes() -> list[dict]:
     teacher = get_authenticated_teacher()
     assignments = (
@@ -498,7 +569,10 @@ def get_my_assigned_classes() -> list[dict]:
         subj = subj_map.get(asn.subject_id)
         if cls.id not in by_class:
             serialized = serialize_class(cls)
+            stats = _get_class_attendance_stats(cls.id)
             serialized["totalStudents"] = serialized["studentCount"]
+            serialized["conductedSessions"] = stats["conductedSessions"]
+            serialized["avgAttendance"] = stats["avgAttendance"]
             serialized["subjects"] = []
             by_class[cls.id] = serialized
         if subj and subj.is_active:
@@ -508,7 +582,11 @@ def get_my_assigned_classes() -> list[dict]:
     return list(by_class.values())
 
 
-def get_assigned_class_students(class_id: int, search_q: str | None = None) -> dict:
+def get_assigned_class_students(
+    class_id: int,
+    search_q: str | None = None,
+    subject_id: int | None = None,
+) -> dict:
     require_teacher_class_access(class_id)
     cls = db.session.get(AcademicClass, class_id)
     if not cls or not cls.is_active:
@@ -536,13 +614,33 @@ def get_assigned_class_students(class_id: int, search_q: str | None = None) -> d
         )
 
     rows = query.order_by(Student.roll_number.asc()).all()
+    stats = _get_class_attendance_stats(class_id, subject_id=subject_id)
+    per_student = stats["perStudent"]
+    items = []
+    for stu, enr in rows:
+        item = serialize_student(stu, enr)
+        st_stats = per_student.get(stu.id)
+        item["attendedClasses"] = st_stats["attended"] if st_stats else 0
+        item["absentClasses"] = st_stats["absent"] if st_stats else 0
+        item["conductedClasses"] = st_stats["total"] if st_stats else 0
+        item["overallPercentage"] = st_stats["overallPercentage"] if st_stats else 0.0
+        item["status"] = (st_stats["latestStatus"] if st_stats else None) or "not-marked"
+        items.append(item)
+
+    class_info = serialize_class(cls, student_count=len(rows))
+    class_info["conductedSessions"] = stats["conductedSessions"]
+    class_info["avgAttendance"] = stats["avgAttendance"]
     return {
-        "classInfo": serialize_class(cls, student_count=len(rows)),
-        "items": [serialize_student(stu, enr) for stu, enr in rows],
+        "classInfo": class_info,
+        "items": items,
     }
 
 
-def get_assigned_class_student_detail(class_id: int, student_id: int) -> dict:
+def get_assigned_class_student_detail(
+    class_id: int,
+    student_id: int,
+    subject_id: int | None = None,
+) -> dict:
     require_teacher_class_access(class_id)
     cls = db.session.get(AcademicClass, class_id)
     if not cls or not cls.is_active:
@@ -560,9 +658,23 @@ def get_assigned_class_student_detail(class_id: int, student_id: int) -> dict:
     student = db.session.get(Student, student_id)
     if not student:
         raise ApiError("Student not found.", status_code=404, code="NOT_FOUND")
+
+    class_info = serialize_class(cls)
+    stats = _get_class_attendance_stats(class_id, subject_id=subject_id)
+    st_stats = stats["perStudent"].get(student.id)
+    st_payload = serialize_student(student, enrollment)
+    st_payload["programme"] = st_payload.get("program") or class_info.get("programme")
+    st_payload["semesterLabel"] = st_payload.get("semester") or class_info.get("semesterLabel")
+    st_payload["attendedClasses"] = st_stats["attended"] if st_stats else 0
+    st_payload["absentClasses"] = st_stats["absent"] if st_stats else 0
+    st_payload["conductedClasses"] = st_stats["total"] if st_stats else 0
+    st_payload["overallPercentage"] = st_stats["overallPercentage"] if st_stats else 0.0
+    st_payload["status"] = (st_stats["latestStatus"] if st_stats else None) or "not-marked"
+
     return {
-        "classInfo": serialize_class(cls),
-        "student": serialize_student(student, enrollment),
+        "classInfo": class_info,
+        "student": st_payload,
+        "attendanceHistory": st_stats["history"] if st_stats else [],
     }
 
 

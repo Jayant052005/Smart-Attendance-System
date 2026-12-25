@@ -158,7 +158,13 @@ def my_classes_route():
 @teacher_portal_bp.get("/teachers/me/classes/<int:class_id>/students")
 @require_roles("teacher")
 def my_class_students_route(class_id: int):
-    data = get_assigned_class_students(class_id, search_q=request.args.get("q"))
+    raw_subj = request.args.get("subjectId")
+    subject_id = int(raw_subj) if raw_subj and str(raw_subj).isdigit() else None
+    data = get_assigned_class_students(
+        class_id,
+        search_q=request.args.get("q"),
+        subject_id=subject_id,
+    )
     paged = filter_and_paginate(data["items"], request.args, search_fields=("name", "rollNumber", "institutionalId", "email"))
     data.update(paged)
     return jsonify(data), 200
@@ -167,7 +173,9 @@ def my_class_students_route(class_id: int):
 @teacher_portal_bp.get("/teachers/me/classes/<int:class_id>/students/<int:student_id>")
 @require_roles("teacher")
 def my_class_student_detail_route(class_id: int, student_id: int):
-    return jsonify(get_assigned_class_student_detail(class_id, student_id)), 200
+    raw_subj = request.args.get("subjectId")
+    subject_id = int(raw_subj) if raw_subj and str(raw_subj).isdigit() else None
+    return jsonify(get_assigned_class_student_detail(class_id, student_id, subject_id=subject_id)), 200
 
 
 @teacher_portal_bp.get("/teachers/me/timetable")

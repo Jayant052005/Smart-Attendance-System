@@ -452,7 +452,7 @@ async function initTakeAttendance() {
   const sessions = (sessionsData.assignedSessions || []).map((s) => ({ ...s }));
   const rostersMap = sessionsData.rosters || {};
   const sessionRosters = new Map();
-  sessions.forEach((s) => sessionRosters.set(s.id, getSessionRosterCopy(rostersMap, s)));
+  sessions.forEach((s) => sessionRosters.set(String(s.id), getSessionRosterCopy(rostersMap, s)));
 
   if (holidayToday && submissionBanner) {
     submissionBanner.className = "alert alert-warning mt-3 mb-0";
@@ -465,9 +465,9 @@ async function initTakeAttendance() {
     return;
   }
 
-  let currentSessionId = sessions.some((s) => s.id === requestedSessionId)
-    ? requestedSessionId
-    : sessions[0].id;
+  let currentSessionId = sessions.some((s) => String(s.id) === String(requestedSessionId))
+    ? String(requestedSessionId)
+    : String(sessions[0].id);
   let manualTable = null;
   let activeStream = null;
   let scanFrameId = null;
@@ -493,8 +493,8 @@ async function initTakeAttendance() {
     }
   }
 
-  const getCurrentSession = () => sessions.find((s) => s.id === currentSessionId);
-  const getCurrentRoster = () => sessionRosters.get(currentSessionId) || [];
+  const getCurrentSession = () => sessions.find((s) => String(s.id) === String(currentSessionId));
+  const getCurrentRoster = () => sessionRosters.get(String(currentSessionId)) || [];
 
   const stopCamera = (resetOverlay = true) => {
     if (scanFrameId) {
@@ -1044,13 +1044,22 @@ async function initTakeAttendance() {
     if (!session || session.sessionState === "not-conducted" || session.sessionState === "submitted") return;
 
     const counts = computeRosterCounts(roster, session.sessionState);
+    const hasUnmarked = counts.notMarked > 0;
     const confirmed = await showConfirmModal({
-      title: "Submit Session Attendance",
-      message: `Confirm submission for ${session.subjectCode} (${session.period})? Present: ${counts.present}, Absent: ${counts.absent}, Not Marked: ${counts.notMarked}.`,
-      confirmText: "Confirm & Submit",
+      title: hasUnmarked ? "Mark Remaining Absent & Submit" : "Submit Session Attendance",
+      message: hasUnmarked
+        ? `${counts.notMarked} student(s) are still Not Marked for ${session.subjectCode} (${session.period}). Mark them Absent and submit? (Present: ${counts.present}, Absent after marking: ${counts.absent + counts.notMarked})`
+        : `Confirm submission for ${session.subjectCode} (${session.period})? Present: ${counts.present}, Absent: ${counts.absent}.`,
+      confirmText: hasUnmarked ? "Mark Absent & Submit" : "Confirm & Submit",
       variant: "primary"
     });
     if (!confirmed) return;
+
+    if (hasUnmarked) {
+      roster.forEach((r) => {
+        if (r.status === "not-marked") r.status = "absent";
+      });
+    }
 
     setFormPending(submitAttendanceBtn, true, "Submitting...");
     try {
@@ -1193,7 +1202,7 @@ async function initTakeAttendance() {
   });
 
   const loadSession = (sessionId) => {
-    currentSessionId = sessionId;
+    currentSessionId = String(sessionId);
     stopCamera(true);
     qrScanFeedback?.classList.add("d-none");
     qrTokenForm?.reset();
@@ -1219,11 +1228,17 @@ async function initTakeAttendance() {
    ========================================================================== */
 
 async function initStudents() {
+  const semesterFilter = document.getElementById("rosterSemesterFilter");
   const classSelect = document.getElementById("rosterClassSelect");
   const classCardsHost = document.getElementById("teacherAssignedClassCards");
   const heading = document.getElementById("rosterClassHeading");
   const metaSummary = document.getElementById("teacherClassMetaSummary");
+  const subjectFilter = document.getElementById("rosterSubjectFilter");
+  const thresholdInput = document.getElementById("rosterThresholdInput");
+  const belowThresholdOnly = document.getElementById("rosterBelowThresholdOnly");
+  const thresholdSummary = document.getElementById("rosterThresholdSummary");
   const statusFilter = document.getElementById("teacherRosterStatusFilter");
+  const exportCsvBtn = document.getElementById("exportClassRosterBtn");
   const tableHost = document.getElementById("teacherRosterTable");
   const detailModalEl = document.getElementById("teacherStudentDetailModal");
   const detailModalTitle = document.getElementById("teacherStudentModalTitle");
@@ -1240,7 +1255,8 @@ async function initStudents() {
     window.bootstrap.Modal.getOrCreateInstance(detailModalEl).show();
 
     try {
-      const detail = await getTeacherStudentDetail(classId, studentRow.id);
+      const selectedSubjectId = subjectFilter?.value || "";
+      const detail = await getTeacherStudentDetail(classId, studentRow.id, selectedSubjectId || null);
       const st = detail.student || studentRow;
       const history = detail.attendanceHistory || [];
 
@@ -1248,13 +1264,14 @@ async function initStudents() {
       const infoCard = createEl("div", "p-3 border rounded-3 bg-light");
       const grid = createEl("div", "row g-2");
       const fields = [
-        ["Student ID", st.id],
-        ["Roll Number", st.rollNumber],
+        ["Student ID", st.institutionalId || st.id],
+        ["Roll Number", st.rollNumber || "—"],
         ["Email", st.email || "—"],
         ["Phone", st.phone || "—"],
-        ["Program", st.programme || "—"],
-        ["Semester / Section", `${st.semesterLabel || "—"} • ${st.section || "—"}`],
-        ["Overall Attendance", `${st.overallPercentage ?? "—"}%`],
+        ["Department", st.department || "—"],
+        ["Program", st.programme || st.program || "—"],
+        ["Semester / Section", `${st.semesterLabel || st.semester || "—"} • ${st.section || "—"}`],
+        ["Classes Attended", `${st.attendedClasses ?? 0} / ${st.conductedClasses ?? 0} (${st.overallPercentage ?? 0}%)`],
         ["Latest Status", st.status || "not-marked"]
       ];
       fields.forEach(([label, val]) => {
@@ -1341,23 +1358,79 @@ async function initStudents() {
         }
       }
 
-      const opts = classes.map((cls) => {
-        const opt = createEl("option", "", `${cls.label} (${cls.totalStudents ?? (rosters[cls.value]?.length || 0)} students)`);
-        opt.value = cls.value;
-        return opt;
-      });
-      classSelect.replaceChildren(...opts);
+      if (semesterFilter) {
+        const semLabels = [...new Set(classes.map((c) => c.semesterLabel || c.semester).filter(Boolean))];
+        const semOpts = [createEl("option", "", "All Semesters")];
+        semOpts[0].value = "";
+        semLabels.forEach((lbl) => {
+          const opt = createEl("option", "", lbl);
+          opt.value = lbl;
+          semOpts.push(opt);
+        });
+        semesterFilter.replaceChildren(...semOpts);
+      }
+
+      const getFilteredClasses = () => {
+        const selSem = semesterFilter?.value || "";
+        return selSem
+          ? classes.filter((c) => (c.semesterLabel || c.semester || "") === selSem)
+          : classes;
+      };
+
+      const syncClassDropdown = () => {
+        const visibleClasses = getFilteredClasses();
+        const opts = visibleClasses.map((cls) => {
+          const semTag = cls.semesterLabel ? ` [${cls.semesterLabel}]` : "";
+          const opt = createEl("option", "", `${cls.label}${semTag} (${cls.totalStudents ?? (rosters[cls.value]?.length || 0)} students)`);
+          opt.value = cls.value;
+          return opt;
+        });
+        classSelect.replaceChildren(...opts);
+        if (visibleClasses.length && !visibleClasses.some((c) => c.value === activeClassId)) {
+          activeClassId = visibleClasses[0].value;
+        }
+        classSelect.value = activeClassId;
+        return visibleClasses;
+      };
 
       let activeClassId = requestedClassId && classes.some((c) => c.value === requestedClassId)
         ? requestedClassId
         : classes[0].value;
-      classSelect.value = activeClassId;
+      syncClassDropdown();
       let table = null;
+      let lastRenderedRows = [];
+      let lastClassInfo = null;
+
+      const getThreshold = () => {
+        const val = Number(thresholdInput?.value);
+        if (Number.isNaN(val)) return 75;
+        return Math.max(0, Math.min(100, val));
+      };
+
+      const syncSubjectDropdown = (cls) => {
+        if (!subjectFilter) return;
+        const prev = subjectFilter.value;
+        const subjs = cls?.subjects || [];
+        const opts = [createEl("option", "", "All Subjects")];
+        opts[0].value = "";
+        subjs.forEach((s) => {
+          const opt = createEl("option", "", `${s.code} — ${s.name}`);
+          opt.value = String(s.id);
+          opts.push(opt);
+        });
+        subjectFilter.replaceChildren(...opts);
+        subjectFilter.value = subjs.some((s) => String(s.id) === prev) ? prev : "";
+      };
 
       const renderClassCards = () => {
         if (!classCardsHost) return;
+        const visibleClasses = getFilteredClasses();
+        if (!visibleClasses.length) {
+          renderEmptyState(classCardsHost, "No assigned classes in the selected semester.", "bi-diagram-3");
+          return;
+        }
         const frag = document.createDocumentFragment();
-        classes.forEach((cls) => {
+        visibleClasses.forEach((cls) => {
           const isSelected = cls.value === activeClassId;
           const total = cls.totalStudents ?? (rosters[cls.value]?.length || 0);
           const card = createEl("button", `sc-class-card${isSelected ? " active" : ""}`);
@@ -1377,6 +1450,7 @@ async function initStudents() {
           card.addEventListener("click", () => {
             activeClassId = cls.value;
             classSelect.value = cls.value;
+            syncSubjectDropdown(cls);
             renderClassCards();
             renderRoster(cls.value);
           });
@@ -1388,33 +1462,59 @@ async function initStudents() {
       const renderRoster = async (classId) => {
         activeClassId = String(classId);
         const cls = classes.find((c) => String(c.value) === activeClassId);
+        const subjId = subjectFilter?.value || "";
+        const cacheKey = subjId ? `${activeClassId}:${subjId}` : activeClassId;
         if (heading && cls) heading.textContent = `Student List — ${cls.className || cls.label}`;
-        if (metaSummary && cls) {
-          const avgPart = typeof cls.avgAttendance === "number" ? `Avg Attendance: ${cls.avgAttendance}%` : "Avg Attendance: N/A";
-          metaSummary.textContent = `${cls.department || ""} • Session ${cls.academicSession || cls.academicYear || "2026-27"} • Conducted Sessions: ${cls.conductedSessions ?? 0} • ${avgPart}`.replace(/^[ •]+/, "");
-        }
 
-        if (!rosters[activeClassId]) {
+        if (!rosters[cacheKey] || subjId) {
           renderLoadingState(tableHost, 4);
           try {
-            const stuRes = await getTeacherClassStudents(activeClassId);
-            rosters[activeClassId] = (stuRes.students || stuRes.items || []).map((s) => ({
+            const stuRes = await getTeacherClassStudents(activeClassId, subjId || null);
+            lastClassInfo = stuRes.classInfo || cls;
+            rosters[cacheKey] = (stuRes.students || stuRes.items || []).map((s) => ({
               ...s,
               batch: s.batch || s.className || cls?.className || "",
-              overallPercentage: s.overallPercentage ?? s.attendancePct ?? 0,
+              overallPercentage: Number(s.overallPercentage ?? s.attendancePct ?? 0),
               status: ["present", "absent", "late", "not-marked", "not-conducted"].includes(String(s.status || "").toLowerCase())
                 ? s.status
                 : "not-marked"
             }));
           } catch (fetchErr) {
             handleApiError(fetchErr, { title: "Unable to Load Class Students" });
-            rosters[activeClassId] = [];
+            rosters[cacheKey] = [];
           }
         }
 
-        const baseRows = rosters[activeClassId] || [];
+        const infoSource = lastClassInfo || cls;
+        if (metaSummary && infoSource) {
+          const avgPart = typeof infoSource.avgAttendance === "number" ? `Avg Attendance: ${infoSource.avgAttendance}%` : "Avg Attendance: N/A";
+          metaSummary.textContent = `${infoSource.department || ""} • Session ${infoSource.academicSession || infoSource.academicYear || "2026-27"} • Conducted Sessions: ${infoSource.conductedSessions ?? 0} • ${avgPart}`.replace(/^[ •]+/, "");
+        }
+
+        const threshold = getThreshold();
+        const baseRows = rosters[cacheKey] || [];
+        const belowCount = baseRows.filter((r) => (r.conductedClasses ?? 0) > 0 && r.overallPercentage < threshold).length;
+        const zeroConducted = baseRows.length > 0 && baseRows.every((r) => (r.conductedClasses ?? 0) === 0);
+
+        if (thresholdSummary) {
+          thresholdSummary.classList.remove("d-none");
+          if (zeroConducted) {
+            thresholdSummary.className = "alert alert-light border py-2 px-3 mb-3";
+            thresholdSummary.textContent = `Threshold: < ${threshold}% • No conducted sessions recorded yet for this selection.`;
+          } else {
+            thresholdSummary.className = `alert ${belowCount > 0 ? "alert-warning" : "alert-success"} py-2 px-3 mb-3`;
+            thresholdSummary.textContent = `${belowCount} of ${baseRows.length} student(s) have attendance below ${threshold}%.`;
+          }
+        }
+
         const selectedStatus = statusFilter?.value || "";
-        const rows = selectedStatus ? baseRows.filter((r) => r.status === selectedStatus) : baseRows;
+        const onlyBelow = Boolean(belowThresholdOnly?.checked);
+        const rows = baseRows.filter((r) => {
+          if (selectedStatus && r.status !== selectedStatus) return false;
+          if (onlyBelow && !((r.conductedClasses ?? 0) > 0 && r.overallPercentage < threshold)) return false;
+          return true;
+        });
+        lastRenderedRows = rows;
 
         if (!table) {
           table = createDataTable({
@@ -1423,11 +1523,21 @@ async function initStudents() {
               { key: "rollNumber", label: "Roll No" },
               { key: "id", label: "Student ID" },
               { key: "name", label: "Full Name" },
-              { key: "batch", label: "Batch" },
+              { key: "email", label: "Email", render: (row) => row.email || "—" },
+              { key: "phone", label: "Phone", render: (row) => row.phone || "—" },
+              { key: "batch", label: "Class / Sem", render: (row) => `${row.batch}${row.semester ? ` (${row.semester})` : ""}` },
               {
                 key: "overallPercentage",
-                label: "Attendance %",
-                render: (row) => `${row.overallPercentage}%`
+                label: "Attendance",
+                render: (row) => {
+                  const pct = Number(row.overallPercentage ?? 0);
+                  const cond = row.conductedClasses ?? 0;
+                  const att = row.attendedClasses ?? 0;
+                  const th = getThreshold();
+                  const isLow = cond > 0 && pct < th;
+                  const badgeCls = cond === 0 ? "sc-badge sc-badge-not-marked" : (isLow ? "sc-badge sc-badge-absent" : "sc-badge sc-badge-present");
+                  return createEl("span", badgeCls, `${att}/${cond} (${pct}%)`);
+                }
               },
               {
                 key: "status",
@@ -1448,19 +1558,75 @@ async function initStudents() {
             rows,
             pageSize: 8,
             searchPlaceholder: "Search by name, roll number, or ID...",
-            emptyMessage: "No students found in the selected assigned class."
+            emptyMessage: "No students match the selected filters."
           });
         } else {
           table.updateRows(rows);
         }
       };
 
+      syncSubjectDropdown(classes.find((c) => c.value === activeClassId));
+
+      semesterFilter?.addEventListener("change", () => {
+        const visible = syncClassDropdown();
+        syncSubjectDropdown(classes.find((c) => c.value === activeClassId));
+        renderClassCards();
+        if (visible.length) {
+          renderRoster(activeClassId);
+        } else {
+          renderEmptyState(tableHost, "No assigned classes in the selected semester.", "bi-people");
+        }
+      });
       classSelect.addEventListener("change", (e) => {
         activeClassId = e.target.value;
+        syncSubjectDropdown(classes.find((c) => c.value === activeClassId));
         renderClassCards();
         renderRoster(activeClassId);
       });
+      subjectFilter?.addEventListener("change", () => renderRoster(activeClassId));
+      thresholdInput?.addEventListener("input", () => renderRoster(activeClassId));
+      belowThresholdOnly?.addEventListener("change", () => renderRoster(activeClassId));
       statusFilter?.addEventListener("change", () => renderRoster(activeClassId));
+      exportCsvBtn?.addEventListener("click", () => {
+        if (!lastRenderedRows.length) {
+          showToast({ message: "No students to export for the current filters.", type: "warning" });
+          return;
+        }
+        const th = getThreshold();
+        const subjText = subjectFilter?.selectedOptions?.[0]?.textContent || "All Subjects";
+        const csvEscape = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+        const headers = ["Roll No", "Student ID", "Full Name", "Email", "Phone", "Class", "Semester", "Subject Scope", "Attended", "Conducted", "Attendance %", `Below ${th}%`, "Latest Status"];
+        const lines = [headers.map(csvEscape).join(",")];
+        lastRenderedRows.forEach((r) => {
+          const isLow = (r.conductedClasses ?? 0) > 0 && r.overallPercentage < th ? "Yes" : "No";
+          lines.push([
+            r.rollNumber || "",
+            r.institutionalId || r.id || "",
+            r.name || "",
+            r.email || "",
+            r.phone || "",
+            r.batch || "",
+            r.semester || "",
+            subjText,
+            r.attendedClasses ?? 0,
+            r.conductedClasses ?? 0,
+            `${r.overallPercentage ?? 0}%`,
+            isLow,
+            r.status || "not-marked"
+          ].map(csvEscape).join(","));
+        });
+        const blob = new Blob([lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        const clsName = (classes.find((c) => c.value === activeClassId)?.className || activeClassId).replace(/[^a-zA-Z0-9_-]/g, "_");
+        link.download = `class-${clsName}-attendance.csv`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+        showToast({ message: `Exported ${lastRenderedRows.length} student record(s) to CSV.`, type: "success" });
+      });
 
       renderClassCards();
       renderRoster(activeClassId);

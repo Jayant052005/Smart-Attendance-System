@@ -264,7 +264,7 @@ export async function getTeacherClassRosters() {
   return apiRequest("/teachers/me/classes", { method: "GET" });
 }
 
-export async function getTeacherClassStudents(classId) {
+export async function getTeacherClassStudents(classId, subjectId = null) {
   if (APP_CONFIG.useMockData) {
     const { MOCK_TEACHER_DATA } = await getMockModule();
     const assignedIds = MOCK_TEACHER_DATA.assignedClassIds || [];
@@ -274,10 +274,11 @@ export async function getTeacherClassStudents(classId) {
     const cls = MOCK_TEACHER_DATA.classes.find((c) => c.value === classId);
     return { classInfo: cls || null, students: MOCK_TEACHER_DATA.rosters?.[classId] || [] };
   }
-  return apiRequest(`/teachers/me/classes/${encodeURIComponent(classId)}/students`, { method: "GET" });
+  const qs = buildQueryString(subjectId ? { subjectId } : {});
+  return apiRequest(`/teachers/me/classes/${encodeURIComponent(classId)}/students${qs}`, { method: "GET" });
 }
 
-export async function getTeacherStudentDetail(classId, studentId) {
+export async function getTeacherStudentDetail(classId, studentId, subjectId = null) {
   if (APP_CONFIG.useMockData) {
     const { MOCK_TEACHER_DATA, MOCK_ADMIN_DATA } = await getMockModule();
     const assignedIds = MOCK_TEACHER_DATA.assignedClassIds || [];
@@ -314,8 +315,9 @@ export async function getTeacherStudentDetail(classId, studentId) {
       attendanceHistory: classReports
     };
   }
+  const qs = buildQueryString(subjectId ? { subjectId } : {});
   return apiRequest(
-    `/teachers/me/classes/${encodeURIComponent(classId)}/students/${encodeURIComponent(studentId)}`,
+    `/teachers/me/classes/${encodeURIComponent(classId)}/students/${encodeURIComponent(studentId)}${qs}`,
     { method: "GET" }
   );
 }
