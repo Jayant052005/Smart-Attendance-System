@@ -880,6 +880,10 @@ async function initTakeAttendance() {
     }
 
     if (!apiResult?.devPreview) {
+      if (qrTokenInput && apiResult?.studentName) {
+        qrTokenInput.value = apiResult.studentName;
+        qrTokenInput.dataset.rawToken = token;
+      }
       if (apiResult?.duplicate) {
         showScanFeedback(`Duplicate Scan: ${apiResult.rollNumber} — ${apiResult.studentName} is already marked Present.`, "warning");
         showToast({ title: "Duplicate Scan Ignored", message: `${apiResult.rollNumber} is already marked Present.`, type: "warning" });
@@ -903,6 +907,10 @@ async function initTakeAttendance() {
     if (!match) {
       showScanFeedback("Unrecognized QR identifier for this session. Please verify the student badge.", "danger");
       return;
+    }
+    if (qrTokenInput && match.name) {
+      qrTokenInput.value = match.name;
+      qrTokenInput.dataset.rawToken = token;
     }
 
     if (match.status === "present") {
@@ -984,7 +992,6 @@ async function initTakeAttendance() {
             const now = Date.now();
             if (val !== lastScanCooldown.token || now - lastScanCooldown.at > 2500) {
               lastScanCooldown = { token: val, at: now };
-              if (qrTokenInput) qrTokenInput.value = val;
               await processQrToken(val);
             }
           }
@@ -1080,7 +1087,6 @@ async function initTakeAttendance() {
       showScanFeedback("No QR code detected in frame. Center the QR code inside the camera view and try again.", "warning");
       return;
     }
-    if (qrTokenInput) qrTokenInput.value = val;
     lastScanCooldown = { token: val, at: Date.now() };
     await processQrToken(val);
   });
@@ -1091,14 +1097,19 @@ async function initTakeAttendance() {
   qrSampleTokenSelect?.addEventListener("change", (e) => {
     if (qrTokenInput && e.target.value) {
       qrTokenInput.value = e.target.value;
+      delete qrTokenInput.dataset.rawToken;
       clearFieldErrors(qrTokenForm);
     }
+  });
+
+  qrTokenInput?.addEventListener("input", () => {
+    delete qrTokenInput.dataset.rawToken;
   });
 
   qrTokenForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!validateRequiredFields(qrTokenForm)) return;
-    await processQrToken(qrTokenInput.value);
+    await processQrToken(qrTokenInput.dataset.rawToken || qrTokenInput.value);
   });
 
   markRemainingAbsentBtn?.addEventListener("click", () => {
@@ -1291,6 +1302,7 @@ async function initTakeAttendance() {
     stopCamera(true);
     qrScanFeedback?.classList.add("d-none");
     qrTokenForm?.reset();
+    if (qrTokenInput) delete qrTokenInput.dataset.rawToken;
     notConductedForm?.reset();
     correctionForm?.reset();
     clearFieldErrors(qrTokenForm);
