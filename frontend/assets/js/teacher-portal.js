@@ -425,6 +425,8 @@ async function initTakeAttendance() {
   const qrSampleTokenGroup = document.getElementById("qrSampleTokenGroup");
   const qrSampleTokenSelect = document.getElementById("qrSampleTokenSelect");
   const qrTokenInput = document.getElementById("qrTokenInput");
+  const qrStatusFilterGroup = document.getElementById("qrStatusFilterGroup");
+  const qrRosterList = document.getElementById("qrRosterList");
 
   const manualRosterHost = document.getElementById("manualRosterTable");
   const notConductedForm = document.getElementById("notConductedForm");
@@ -533,6 +535,77 @@ async function initTakeAttendance() {
     qrScanFeedback.textContent = message;
   };
 
+  let currentQrStatusFilter = "all";
+
+  const renderQrRosterStatus = () => {
+    const session = getCurrentSession();
+    const roster = getCurrentRoster();
+    if (!session || !qrRosterList) return;
+
+    const counts = computeRosterCounts(roster, session.sessionState);
+    if (qrStatusFilterGroup) {
+      const labelMap = {
+        all: `All (${counts.total})`,
+        present: `Present (${counts.present})`,
+        absent: `Absent (${counts.absent})`,
+        "not-marked": `Not Marked (${counts.notMarked})`
+      };
+      const variantMap = {
+        all: "primary",
+        present: "success",
+        absent: "danger",
+        "not-marked": "secondary"
+      };
+      qrStatusFilterGroup.querySelectorAll("button[data-qr-filter]").forEach((btn) => {
+        const key = btn.dataset.qrFilter || "all";
+        const active = key === currentQrStatusFilter;
+        const v = variantMap[key] || "secondary";
+        btn.textContent = labelMap[key] || key;
+        btn.className = `btn btn-sm sc-touch-target btn-${active ? v : `outline-${v}`}`;
+        btn.setAttribute("aria-pressed", String(active));
+      });
+    }
+
+    const filtered = roster.filter((s) => {
+      if (currentQrStatusFilter === "all") return true;
+      if (currentQrStatusFilter === "present") return s.status === "present" || s.status === "late";
+      if (currentQrStatusFilter === "absent") return s.status === "absent";
+      if (currentQrStatusFilter === "not-marked") return s.status === "not-marked";
+      return true;
+    });
+
+    if (!filtered.length) {
+      const msgMap = {
+        all: "No students in this session roster.",
+        present: "No students marked Present yet.",
+        absent: "No students marked Absent.",
+        "not-marked": "All students have been marked."
+      };
+      renderEmptyState(qrRosterList, msgMap[currentQrStatusFilter] || "No matching students.", "bi-people");
+      return;
+    }
+
+    const frag = document.createDocumentFragment();
+    filtered.forEach((student) => {
+      const row = createEl("div", "sc-list-item");
+      const left = createEl("div");
+      left.append(
+        createEl("div", "fw-semibold", `${student.rollNumber} — ${student.name}`),
+        createEl("div", "sc-label-muted", `Student ID: ${student.institutionalId || student.id}`)
+      );
+      row.append(left, createStatusBadge(student.status));
+      frag.appendChild(row);
+    });
+    qrRosterList.replaceChildren(frag);
+  };
+
+  qrStatusFilterGroup?.querySelectorAll("button[data-qr-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      currentQrStatusFilter = btn.dataset.qrFilter || "all";
+      renderQrRosterStatus();
+    });
+  });
+
   const renderLiveCounts = () => {
     const session = getCurrentSession();
     const roster = getCurrentRoster();
@@ -540,17 +613,29 @@ async function initTakeAttendance() {
 
     const counts = computeRosterCounts(roster, session.sessionState);
     const pills = [
-      { label: "Total", value: counts.total, badgeClass: "" },
-      { label: "Present", value: counts.present, badgeClass: "sc-badge-present" },
-      { label: "Absent", value: counts.absent, badgeClass: "sc-badge-absent" },
-      { label: "Not Marked", value: counts.notMarked, badgeClass: "sc-badge-not-marked" }
+      { key: "all", label: "Total", value: counts.total, badgeClass: "" },
+      { key: "present", label: "Present", value: counts.present, badgeClass: "sc-badge-present" },
+      { key: "absent", label: "Absent", value: counts.absent, badgeClass: "sc-badge-absent" },
+      { key: "not-marked", label: "Not Marked", value: counts.notMarked, badgeClass: "sc-badge-not-marked" }
     ];
 
     const frag = document.createDocumentFragment();
     pills.forEach((p) => {
-      frag.appendChild(createEl("span", `sc-count-pill ${p.badgeClass}`.trim(), `${p.label}: ${p.value}`));
+      const btn = createEl("button", `sc-count-pill border-0 ${p.badgeClass}`.trim(), `${p.label}: ${p.value}`);
+      btn.type = "button";
+      btn.addEventListener("click", () => {
+        currentQrStatusFilter = p.key;
+        renderQrRosterStatus();
+        const qrTabEl = document.getElementById("tab-qr");
+        if (qrTabEl && window.bootstrap?.Tab) {
+          window.bootstrap.Tab.getOrCreateInstance(qrTabEl).show();
+        }
+        qrStatusFilterGroup?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+      frag.appendChild(btn);
     });
     liveDraftCounts.replaceChildren(frag);
+    renderQrRosterStatus();
 
     const lockCapture = session.sessionState === "not-conducted" || session.sessionState === "submitted";
     if (submitAttendanceBtn) submitAttendanceBtn.disabled = lockCapture;

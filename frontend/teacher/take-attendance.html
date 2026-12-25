@@ -124,6 +124,19 @@
               </div>
             </div>
           </div>
+
+          <div class="mt-4 pt-3 border-top">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <h3 class="h6 fw-semibold mb-0">Live Attendance Status</h3>
+              <div id="qrStatusFilterGroup" class="btn-group flex-wrap" role="group" aria-label="Filter session students by status">
+                <button type="button" class="btn btn-sm btn-primary sc-touch-target" data-qr-filter="all">All (0)</button>
+                <button type="button" class="btn btn-sm btn-outline-success sc-touch-target" data-qr-filter="present">Present (0)</button>
+                <button type="button" class="btn btn-sm btn-outline-danger sc-touch-target" data-qr-filter="absent">Absent (0)</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary sc-touch-target" data-qr-filter="not-marked">Not Marked (0)</button>
+              </div>
+            </div>
+            <div id="qrRosterList"></div>
+          </div>
         </div>
 
         <!-- Manual Roster Tab -->
@@ -195,6 +208,6 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script type="module" src="../assets/js/app.js"></script>
-  <script type="module" src="../assets/js/teacher-portal.js?v=20261225b"></script>
+  <script type="module" src="../assets/js/teacher-portal.js?v=20261225d"></script>
 </body>
 </html>
